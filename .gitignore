@@ -1,0 +1,50 @@
+# Кеши Python и инструментов разработки
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Виртуальные окружения и локальные настройки
+AGENTS.md
+.codex/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Сборка Python-пакетов
+build/
+dist/
+*.egg-info/
+
+# Временные файлы Jupyter
+.ipynb_checkpoints/
+
+# Локальные данные и результаты экспериментов
+/data/
+/checkpoints/
+/runs/
+/outputs/
+/artifacts/
+wandb/
+mlruns/
+lightning_logs/
+*.log
+
+# Веса моделей и контрольные точки
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.keras
+*.onnx
+
+# Файлы редакторов и операционной системы
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
