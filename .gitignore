@@ -28,8 +28,13 @@ dist/
 /data/
 /checkpoints/
 /runs/
-/experiments/*/checkpoints/
-/experiments/*/runs/
+/experiments/*/*
+!/experiments/*/config.json
+!/experiments/*/summary.md
+!/experiments/*/formulas.md
+!/experiments/*/*.png
+!/experiments/*/*.svg
+!/experiments/*/*.pdf
 /outputs/
 /artifacts/
 wandb/

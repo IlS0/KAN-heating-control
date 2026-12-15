@@ -1,0 +1,13 @@
+{
+  "model_sha256": "674b9500c1c89fdbec64f2c053af8ddcd06afebe63bd7c1b7fc708692a11863e",
+  "start_day": 12,
+  "warmup_days": 1,
+  "duration_days": 2,
+  "step_s": 900,
+  "measurement_step_s": 300,
+  "commands": {
+    "PI": null,
+    "low": 0.15,
+    "high": 0.65
+  }
+}

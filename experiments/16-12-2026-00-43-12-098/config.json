@@ -1,0 +1,47 @@
+{
+  "model_sha256": "674b9500c1c89fdbec64f2c053af8ddcd06afebe63bd7c1b7fc708692a11863e",
+  "train_days": [
+    8,
+    34,
+    48,
+    62,
+    76,
+    90,
+    104,
+    300,
+    320,
+    344
+  ],
+  "validation_days": [
+    40,
+    310
+  ],
+  "test_days": [
+    22,
+    114,
+    332
+  ],
+  "steps": 192,
+  "warmup_days": 1,
+  "seeds": [
+    11,
+    23,
+    47
+  ],
+  "episodes": 32,
+  "rollout_episodes": 2,
+  "lr": 0.003,
+  "epochs": 5,
+  "batch_size": 96,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_ratio": 0.2,
+  "comfort_weight": 5.0,
+  "variation_weight": 0.03,
+  "critic_weight": 0.5,
+  "energy_margin_fraction": 0.05,
+  "discomfort_margin_kh_per_day": 0.5,
+  "formula_action_rmse_limit": 0.025,
+  "formula_max_action_error": 0.1,
+  "selection": "minimum validation penalty, evaluated every 8 episodes"
+}
