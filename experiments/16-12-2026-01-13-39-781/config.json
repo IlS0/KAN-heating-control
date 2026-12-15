@@ -1,0 +1,6 @@
+{
+  "weekly_experiment": "16-12-2026-00-52-52-098",
+  "intervention": "Replace measured room temperature at the policy input by 21 degrees Celsius for the entire rollout. The true building temperature still determines comfort.",
+  "comparators": ["KAN", "constant"],
+  "outcome": "Paired closed-loop penalty on the same seven-day periods, using frozen policies."
+}
