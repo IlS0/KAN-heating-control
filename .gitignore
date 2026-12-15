@@ -28,6 +28,8 @@ dist/
 /data/
 /checkpoints/
 /runs/
+/experiments/*/checkpoints/
+/experiments/*/runs/
 /outputs/
 /artifacts/
 wandb/
