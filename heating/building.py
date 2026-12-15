@@ -77,7 +77,7 @@ class Building:
             if not 0 <= action <= 1:
                 raise ValueError(f"Invalid modulation {action}")
             self.fmu.setReal([self.inputs[1]], [float(action)])
-        energy = discomfort = 0.0
+        energy = discomfort = overheating = underheating = 0.0
         for _ in range(3):
             old_temp = self.values[0] - 273.15
             self.fmu.doStep(self.time, STEP // 3)
@@ -87,10 +87,13 @@ class Building:
             energy += sum(self.values[3:]) / 1000 / 12
             for sample in (old_temp, zone):
                 discomfort += max(0, lower - sample, sample - upper) / 24
+                overheating += max(0, sample - upper) / 24
+                underheating += max(0, lower - sample) / 24
         return dict(time_s=self.time, zone_c=zone, outdoor_c=self.values[1]-273.15,
                     lower_c=lower, upper_c=upper, modulation=self.values[2],
                     electric_kw=sum(self.values[3:])/1000, energy_kwh=energy,
-                    discomfort_kh=discomfort, variation=abs(self.values[2]-previous))
+                    discomfort_kh=discomfort, overheating_kh=overheating, underheating_kh=underheating,
+                    variation=abs(self.values[2]-previous))
 
     def close(self):
         if self.started:

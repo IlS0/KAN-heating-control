@@ -33,7 +33,7 @@ class SplineActor(nn.Module):
     def forward(self, x):
         position = (x.clamp(-1, 1) + 1) * 2
         left = position.long().clamp(max=3)
-        feature = torch.arange(4)
+        feature = torch.arange(4, device=x.device)
         start = self.values[feature, left]
         end = self.values[feature, left + 1]
         return self.bias + (start + (position-left) * (end-start)).sum(dim=-1)
@@ -115,10 +115,12 @@ def update(policy, optimizer, batch):
             optimizer.step()
 
 
-def train(building, folder, kind, seed):
+def train(building, folder, kind, seed, initial_actor=None):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     policy = Policy(kind)
+    if initial_actor is not None:
+        policy.actor.load_state_dict(initial_actor)
     optimizer = torch.optim.Adam(policy.parameters(), lr=PROTOCOL["lr"])
     checkpoint = folder / "checkpoints" / f"{kind}-{seed}.pt"
     history = []
