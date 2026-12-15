@@ -1,0 +1,15 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "model_sha256": "674b9500c1c89fdbec64f2c053af8ddcd06afebe63bd7c1b7fc708692a11863e",
+  "seeds": [11, 23, 47],
+  "test_start_days": [54, 95, 290],
+  "test_duration_days": 7,
+  "demonstrations": "One 48-hour PI trajectory per source training day, one-day PI warmup. Pair pre-step observations with PI modulation at the end of the next 15-minute interval.",
+  "imitation": {"epochs": 1000, "lr": 0.02, "seed": 11, "loss": "mean squared modulation error", "optimizer": "full-batch Adam", "checkpoint": "final epoch"},
+  "ppo": "Same protocol, KAN actor, seeds, initialization of critic, exploration and validation selection as source; only initial actor weights replaced.",
+  "comparators": ["PI", "hold last modulation", "source KAN-PPO", "PI imitation alone", "PI imitation then PPO", "simplified imitation then PPO"],
+  "primary": "PI imitation then PPO vs source PPO: at least 20% lower total discomfort and no more than 5% extra energy in at least 6 of 9 pairs",
+  "secondary": "PI imitation then PPO vs imitation alone: at least 5% lower weighted penalty in at least 6 of 9 pairs",
+  "interpretability": "Simplified rule vs pretrained PPO: at most 5% extra energy and at most 0.5 extra degree-hours of discomfort per day in all 9 pairs",
+  "diagnostics": "Report overheating and underheating separately; compare validation action RMSE with holding last modulation. Directly compare against PI on the same weeks."
+}
