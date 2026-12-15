@@ -1,0 +1,23 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "model_sha256": "674b9500c1c89fdbec64f2c053af8ddcd06afebe63bd7c1b7fc708692a11863e",
+  "seeds": [11, 23, 47],
+  "test_start_days": [124, 279, 352],
+  "duration_days": 7,
+  "warmup_pi_days": 1,
+  "constant_validation_days": [40, 310],
+  "constant_validation_duration_days": 2,
+  "constant_candidates": [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5],
+  "constant_selection": "Lowest sum of pilot penalties across validation periods, lower modulation breaks ties",
+  "energy_margin_fraction": 0.05,
+  "discomfort_margin_kh_per_day": 0.5,
+  "kan_vs_mlp_required_pairs": 8,
+  "formula_vs_kan_required_pairs": 9,
+  "feedback_minimum_penalty_reduction": 0.05,
+  "feedback_required_pairs": 6,
+  "formulas": {
+    "11": {"0": -0.0453420567, "2": 0.3245646886, "3": -0.6855260213, "4": 0.4482890138, "9": 1.128172591, "10": -0.6111276736},
+    "23": {"0": -0.5326829348, "7": -0.329895764},
+    "47": {"0": -0.6088043022}
+  }
+}
