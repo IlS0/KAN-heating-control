@@ -154,6 +154,7 @@ def main():
         return
     if args.seed is None or json.loads((args.folder / "config.json").read_text()) != PROTOCOL:
         parser.error("Select a seed and an experiment created with the current protocol")
+    (args.folder / "checkpoints").mkdir(exist_ok=True)
     torch.set_num_threads(1)
     building = Building()
     try:
