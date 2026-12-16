@@ -1,0 +1,9 @@
+{
+  "source": "16-12-2026-14-40-32-017",
+  "actor": "pykan_4-1_g5",
+  "seed": 47,
+  "checkpoint_episode": 816,
+  "validation_days": [40, 310],
+  "duration_hours": 48,
+  "criterion": "In each period, standalone expression uses at most 5% more electricity and adds at most 1 degree-hour of discomfort compared with the source actor."
+}
