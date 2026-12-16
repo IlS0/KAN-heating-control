@@ -1,0 +1,49 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "mlp_control": "16-12-2026-09-50-54-646",
+  "reference_run": "16-12-2026-10-13-50-119",
+  "seeds": [
+    11,
+    23,
+    47
+  ],
+  "screen_episodes": 64,
+  "final_episodes": 256,
+  "validation_every": 8,
+  "test_start_days": [
+    25,
+    80,
+    335
+  ],
+  "test_duration_days": 7,
+  "selection": "Finalists: reference 4-1 / 5 plus the two best other architectures by mean across seeds of the minimum validation penalty through episode 64. Ties: fewer actor parameters, then name. No stopping based on plateau.",
+  "hypothesis": "A hidden spline layer or changed grid can improve closed-loop control relative to the reference. Success per finalist: >=10% lower weekly J and <=5% more energy in at least 6/9 matched pairs.",
+  "formula_hypothesis": "Simplified finalist: <=5% more energy and <=0.5 extra degree-hours/day versus its KAN in all 9 pairs.",
+  "formula_tolerances": [
+    0,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8,
+    1.6
+  ],
+  "protocol": "PPO from scratch. Pilot features, reward, critic, weather, budget per episode and hyperparameters. Uniform fixed knots on [-1,1]; hidden sums bounded by tanh. Hidden weights initialized at small random linear functions; final edge values initially zero and bias -0.45. No PI pretraining.",
+  "variants": {
+    "4-1_k3": "16-12-2026-10-28-22-914",
+    "4-1_k5": "16-12-2026-10-28-22-916",
+    "4-1_k9": "16-12-2026-10-28-22-918",
+    "4-2-1_k3": "16-12-2026-10-28-22-921",
+    "4-2-1_k5": "16-12-2026-10-28-22-924",
+    "4-2-1_k9": "16-12-2026-10-28-22-927",
+    "4-4-1_k3": "16-12-2026-10-28-22-929",
+    "4-4-1_k5": "16-12-2026-10-28-22-934",
+    "4-4-1_k9": "16-12-2026-10-28-22-937",
+    "4-4-2-1_k3": "16-12-2026-10-28-22-940",
+    "4-4-2-1_k5": "16-12-2026-10-28-22-942",
+    "4-4-2-1_k9": "16-12-2026-10-28-22-945"
+  }
+}
