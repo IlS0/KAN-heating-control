@@ -7,14 +7,12 @@
   SmallCapsFont=XITS-Regular, SmallCapsFeatures={Letters=SmallCaps}]
 \setsansfont{Liberation Sans}
 \setmonofont[Scale=MatchLowercase]{Liberation Mono}
-\usepackage[english,russian]{babel}
+\usepackage[english]{babel}
 \usepackage{amsmath,booktabs,graphicx}
 \usepackage{tikz}
 \usepackage[hidelinks]{hyperref}
 \usepackage{orcidlink}
 \hypersetup{pdftitle={Interpretable Reinforcement Learning for Building Heating Control Using Kolmogorov–Arnold Network Policies},pdfauthor={Ilya Solopov}}
-\addto\captionsrussian{\renewcommand{\abstractname}{Abstract}\renewcommand{\refname}{References}%
-  \renewcommand{\appendixname}{Appendix}\renewcommand{\figurename}{Рис.}\renewcommand{\tablename}{Таблица}}
 \newcommand{\degC}{\,^{\circ}\mathrm{C}}
 \newcommand{\clip}{\operatorname{clip}}
 \newcommand{\code}[1]{\texttt{#1}}
@@ -27,215 +25,214 @@ Novosibirsk, Russia\\i.solopov@g.nsu.ru}}
 \maketitle
 
 \begin{abstract}
-В однозонной модели здания агент с сетью Колмогорова--Арнольда (KAN) обучался управлять тепловым насосом по награде симулятора. Из обученной сети получена явная формула, которая каждые 15~мин вычисляет команду по четырём наблюдениям. В восьми из десяти отложенных четырёхсуточных периодов расход электроэнергии и дискомфорт остались в пределах заданных допусков относительно исходной сети. Наименьший средний штраф показал штатный регулятор. При остывании комнаты от 20,09 до 18~°C команда формулы на нагрев при прочих равных уменьшается. При обычном пуске температура в этот диапазон не попадала. В восьми испытаниях после отключения отопления изменение этой зависимости сократило среднее время восстановления температуры с 11,53 до 6,41~ч. Дополнительный расход составил в среднем 0,76~кВт·ч за двое суток.
+An agent with a Kolmogorov--Arnold network (KAN) policy learned to control a heat pump using rewards from a single-zone building simulator. An explicit formula extracted from the trained network computes a heat pump command every 15~min from four observations. In eight of ten held-out four-day periods, the formula met the specified tolerances for electricity use and thermal discomfort relative to the original network. The built-in controller achieved the lowest mean penalty. Analysis of the formula revealed that, with the other inputs held fixed, the heating command decreases as the room cools from 20.09 to 18~°C. The room never entered this range during normal starts. In eight cold-start tests following a heating outage, modifying this part of the formula reduced mean recovery time from 11.53 to 6.41~h and increased electricity use by an average of 0.76~kWh over two days.
 \end{abstract}
 
 \begin{IEEEkeywords}\raggedright
-обучение с подкреплением, сети Колмогорова--Арнольда, управление отоплением, интерпретируемые политики, символьная регрессия
+reinforcement learning, Kolmogorov--Arnold networks, heating control, interpretable policies, symbolic regression
 \end{IEEEkeywords}
 
 \section{Introduction}
-После снижения мощности теплового насоса пол продолжает отдавать накопленное тепло. Поэтому последствия команды для температуры воздуха могут проявиться спустя несколько часов. Чтобы сравнить два регулятора, нужно проследить, как меняются температура и расход электроэнергии при одной и той же погоде. Платформа BOPTEST (Building Optimization Testing Framework) позволяет повторить такой опыт из одинаковых начальных условий~\cite{blum2021}.
+A heated floor continues to release stored heat after the heat pump reduces its output. The effect of a command on room temperature can therefore take hours to appear. Comparing two controllers requires tracking temperature and electricity use under the same weather conditions. The Building Optimization Testing Framework (BOPTEST) allows such experiments to be repeated from the same initial conditions~\cite{blum2021}.
 
-В обучении с подкреплением политикой называют правило, по которому агент выбирает действие на основе наблюдений. Нейросетевую политику можно приблизить формулой. Если формула выдаст другую команду насосу, это может изменить температуру комнаты и тем самым повлиять на последующие команды. Поэтому близость команд на записанных входах и качество самостоятельного управления в замкнутом контуре проверяются отдельно.
+In reinforcement learning, a policy is a rule for choosing an action from observations. A formula can approximate a neural network policy. If the formula sends a different command to the heat pump, the resulting change in room temperature can affect later commands. This feedback motivates two separate tests. One measures how closely the formula reproduces the network's commands on recorded inputs. The other evaluates the formula when it controls the building in closed loop.
 
-В работе рассматриваются два вопроса. Как изменятся расход электроэнергии и тепловой комфорт, если передать управление от обученной сети Колмогорова--Арнольда (KAN) её формуле? Можно ли по виду формулы предсказать реакцию регулятора на сильное охлаждение помещения? Регуляторы сравниваются на отложенных погодных периодах, а прогноз реакции на охлаждение проверяется в опыте с отключением отопления.
+This study addresses two questions. How do electricity use and thermal comfort change when an explicit formula takes over from a trained Kolmogorov--Arnold network (KAN)? Can the formula predict how the controller will respond if the room becomes unusually cold? The first question is tested on held-out weather periods. A heating outage provides a test of the predicted response to cooling.
 
 \section{Related Work}
-Boutahri и Tilioua применили обучение с подкреплением к управлению отоплением жилого здания и проверили регуляторы в BOPTEST~\cite{boutahri2025}. При таком сравнении важно различать расход электроэнергии и отклонение температуры от комфортного диапазона. Меньший итоговый штраф может сочетаться с большим расходом, если регулятор лучше поддерживает температуру.
+Boutahri and Tilioua applied reinforcement learning to residential heating control and tested controllers in BOPTEST~\cite{boutahri2025}. Electricity use and deviations from the comfort band are distinct outcomes in such comparisons. A controller can incur a lower overall penalty while using more electricity if it keeps the room temperature closer to the comfort band.
 
-Kim и соавторы искали символьную политику в модели динамики здания, обученной на данных, а затем проверяли её в симуляторе на основе физических уравнений~\cite{kim2023}. В настоящей работе агент учится непосредственно в симуляторе, а выражение извлекается из готовой политики. В архитектуре KAN каждой связи между узлами соответствует обучаемая одномерная функция~\cite{liu2024}. Если скрытых слоёв нет, вклад каждого входа в выход сети можно рассмотреть отдельно.
+Kim et al.\ searched for a symbolic control policy using a model of building dynamics learned from data, then tested the policy in a physics-based simulator~\cite{kim2023}. In the present study, the agent learns directly in the building simulator. An expression is then extracted from the trained policy. In a KAN, each edge between nodes has a learnable univariate function~\cite{liu2024}. In a network without hidden layers, the contribution of each input to the network output can be examined separately.
 
 \section{Heating Control and Policy Learning}
 \begin{figure*}[t]
 \centering\input{figures/actors.tex}
-\caption{Детерминированное управление насосом с помощью многослойного перцептрона (MLP) и однослойной KAN. В MLP нелинейность применяется к взвешенной сумме в каждом скрытом узле. В KAN суммируются значения четырёх обучаемых функций $\phi_i$. У обеих сетей преобразование $g(s)=(1+\tanh s)/2$ переводит выход $\mu(x)$ в команду насосу.}
+\caption{Deterministic heat pump control with a multilayer perceptron (MLP) and a single-layer KAN. Each hidden MLP node applies a nonlinear activation to a weighted sum. The KAN sums the outputs of four learned functions $\phi_i$. In both networks, $g(s)=(1+\tanh s)/2$ maps the actor output $\mu(x)$ to a heat pump command.}
 \label{fig:actors}
 \end{figure*}
 \subsection{Building, Observations and Reward}
-В сценарии BOPTEST \code{bestest\_\allowbreak hydronic\_\allowbreak heat\_\allowbreak pump} моделируется жилая тепловая зона в Брюсселе с водяным тёплым полом и воздушным тепловым насосом~\cite{boptestcase}. Через программный интерфейс Functional Mock-up Interface (FMI~2.0) регулятор каждые 15~мин передавал модели команду модуляции $u_t\in[0,1]$. Значения 0 и 1 соответствуют нулевому и максимальному запросам на нагрев. Расход электроэнергии вычислялся по суммарной мощности теплового насоса, вентилятора и циркуляционного насоса с шагом 5~мин.
+The BOPTEST \code{bestest\_\allowbreak hydronic\_\allowbreak heat\_\allowbreak pump} test case represents a single residential thermal zone in Brussels with hydronic floor heating and an air-source heat pump~\cite{boptestcase}. Every 15~min the controller sent a modulation command $u_t\in[0,1]$ to the model through the Functional Mock-up Interface (FMI~2.0). A command of 0 requests no heating and a command of 1 requests maximum heating. Electricity use was calculated from the combined power draw of the heat pump, fan, and circulation pump at 5-min intervals.
 
-Регулятор получал температуру воздуха в комнате $T_r$, наружную температуру $T_o$, значение модуляции $m_{t-1}$ на выходе управляющего блока модели на предыдущем шаге и текущую нижнюю границу комфорта $L_t$. Нормированный вектор входов вычислялся по формуле
+The controller observed the room air temperature $T_r$, outdoor air temperature $T_o$, modulation $m_{t-1}$ reported by the model's control block at the previous step, and current lower comfort limit $L_t$. The normalized input vector was
 \begin{equation}
  x=\clip_{[-1,1]}\!\left(\frac{21-T_r}{3},\
  \frac{T_o-3}{12},\ 2m_{t-1}-1,\ \frac{L_t-18}{3}\right).
  \label{eq:state}
 \end{equation}
-Каждая координата ограничена интервалом $[-1,1]$. Температуры выражены в °C. Величина $21\degC$ служит началом отсчёта для первого признака. Нижнюю и верхнюю границы комфортного диапазона задаёт расписание модели.
+Each component is clipped to $[-1,1]$. Temperatures are expressed in °C. The first input uses $21\degC$ as its reference temperature. The building model specifies the lower and upper comfort limits on a schedule.
 
-За каждый период вычислялись расход электроэнергии $E$ в кВт·ч, дискомфорт $D$ в °C·ч и суммарное изменение модуляции $V=\sum_t|m_t-m_{t-1}|$. Дискомфорт накапливается, пока температура остаётся за пределами комфортного диапазона. Например, два часа на один градус ниже нижней границы дают 2~°C·ч недогрева. Перегрев учитывается аналогично. По этим величинам рассчитывался суммарный штраф
+Over each period, the evaluation tracked electricity use $E$ in kWh, thermal discomfort $D$ in °C·h, and total variation in modulation $V=\sum_t|m_t-m_{t-1}|$. Discomfort accumulates whenever the temperature lies outside the comfort band. For example, two hours spent one degree below the lower limit contribute 2~°C·h of underheating. Overheating is counted in the same way. The total penalty was
 \begin{equation}
- J=E+5D+0{,}03V .
+ J=E+5D+0.03V .
  \label{eq:cost}
 \end{equation}
-Чем меньше $J$, тем выше качество управления при выбранных весах. Награда за шаг равнялась приращению штрафа~\eqref{eq:cost} с обратным знаком. Штатный пропорционально-интегральный регулятор (ПИ-регулятор) служил базой для сравнения и управлял прогревом здания перед испытаниями.
+A lower $J$ indicates better control for the chosen weights. At each step, the reward was the negative increment in the penalty in~\eqref{eq:cost}. The built-in proportional--integral (PI) controller provided a baseline and controlled the building during the warm-up before each test.
 
 \subsection{Policy Optimization}
-Сеть, формирующая команду, называется актором, а критик оценивает ожидаемую сумму будущих наград с учётом дисконтирования. Критик нужен только для обучения.
-Оба актора на рис.~\ref{fig:actors} обучались алгоритмом Proximal Policy Optimization (PPO)~\cite{schulman2017} по наградам за собственные действия в симуляторе. Во время обучения актор задавал среднее $\mu(x)$ нормального распределения с обучаемым стандартным отклонением. Из него выбиралось случайное значение $z_t$, а насосу передавалась команда $u_t=(1+\tanh z_t)/2$. При оценке политики использовалось $z_t=\mu(x)$.
+The network that generates the command is the actor. The critic estimates the expected discounted sum of future rewards and is used only during training.
+Both actors in Fig.~\ref{fig:actors} were trained with Proximal Policy Optimization (PPO)~\cite{schulman2017} using rewards from their own interactions with the simulator. During training, the actor produced the mean $\mu(x)$ of a normal distribution with a learned standard deviation. A latent action $z_t$ was sampled from this distribution and the command sent to the heat pump was $u_t=(1+\tanh z_t)/2$. Evaluation used $z_t=\mu(x)$.
 
-Многослойный перцептрон (MLP) имел четыре входа, четыре скрытых узла с гиперболическим тангенсом и один выход (обозначение $4$--$4$--$1$). Акторы KAN реализованы в \code{pykan}~0.2.8~\cite{pykan}. Функция каждой связи включает базовую функцию SiLU и кубический B-сплайн на фиксированной сетке из $G$ интервалов. У всех агентов критиком служил MLP со структурой $4$--$32$--$1$. Один эпизод обучения охватывал 48~ч работы здания, или 192 решения. После каждых двух эпизодов выполнялись пять проходов оптимизатора Adam по собранным данным с мини-пакетами по 96 наблюдений. Скорость обучения равнялась 0,003, коэффициент дисконтирования~--- 0,99, параметр обобщённой оценки преимущества~--- 0,95, порог ограничения отношения вероятностей в PPO~--- 0,2.
+The multilayer perceptron (MLP) had four inputs, four hidden units with hyperbolic tangent activations, and one output, denoted $4$--$4$--$1$. The KAN actors used \code{pykan}~0.2.8~\cite{pykan}. Each edge function combined a SiLU base function with a cubic B-spline on a fixed grid of $G$ intervals. All agents used a $4$--$32$--$1$ MLP critic. A training episode covered 48~h of building operation, or 192 decisions. After every two episodes, Adam made five passes through the collected data in minibatches of 96 observations. The learning rate was 0.003, the discount factor was 0.99, the generalized advantage estimation parameter was 0.95, and the PPO probability ratio clipping parameter was 0.2.
 
 \subsection{Symbolic Extraction and Execution}
-После обучения встроенная функция \code{auto\_symbolic} библиотеки \code{pykan} приближала функцию каждой связи одним из выражений $x,x^2,x^3,x^4,\tanh x,\sin x,|x|$, подбирая масштаб и сдвиг аргумента и значения. Для однослойной KAN использовались 257 равномерно распределённых точек на интервале $[-1,1]$, для сети со скрытым слоем~--- 257 векторов с независимо выбранными координатами. Параметр \code{weight\_simple}, задающий предпочтение простым функциям, равнялся 0,8. К выражению, полученному с помощью \code{symbolic\_formula}, добавлялось выходное смещение актора, затем применялось преобразование $g$. При испытании формулы на каждом шаге NumPy вычислял команду по текущим наблюдениям, а симулятор возвращал следующее состояние здания.
+After training, the \code{pykan} routine \code{auto\_symbolic} approximated each learned edge function with one of $x,x^2,x^3,x^4,\tanh x,\sin x,|x|$, fitting a scale and shift for both the argument and the output. The fit used 257 equally spaced points on $[-1,1]$ for a single-layer KAN and 257 vectors with independently sampled coordinates for a network with a hidden layer. The parameter \code{weight\_simple}, which favors simpler functions, was set to 0.8. The actor's output bias was added to the expression returned by \code{symbolic\_formula}, followed by the command transformation $g$. During evaluation, NumPy computed the command from the current observations at each step, and the simulator returned the next building state.
 
 \section{Experimental Protocol}
-Для каждой архитектуры обучение повторялось с тремя начальными значениями генератора случайных чисел (11, 23 и 47). Эпизоды начинались в один из десяти фиксированных дней погодного года. Каждые восемь эпизодов политика проверялась на двух 48-часовых периодах с началом в дни 40 и 310. Для каждого запуска сохранялись веса с наименьшим средним штрафом $J$ на этих двух периодах. Для KAN из выбранной версии сети извлекалась формула.
+Each architecture was trained with three random seeds (11, 23, and 47). Episodes started on one of ten fixed days of the weather year. Every eight episodes, the policy was evaluated over two 48-h periods starting on days 40 and 310. For each run, the checkpoint with the lowest mean penalty $J$ over these two periods was retained. For each KAN, a formula was extracted from the selected checkpoint.
 
-После 64 эпизодов сравнивались четыре топологии KAN при $G\in\{3,5,9\}$. Обучение базовой KAN $4$--$1$ с $G=5$, двух лучших по валидации альтернатив и MLP продолжили сначала до 256, затем до 1000 эпизодов, сохранив веса, состояние Adam и генераторов случайных чисел. Влияние длительности обучения оценивалось по весам непосредственно на эпизодах 256 и 1000. Для сравнения архитектур и выбора символьной политики использовались три недели с началом в дни 25, 80 и 335. Три запуска на каждой из трёх недель дали девять сочетаний для сравнения.
+The initial comparison covered four KAN topologies with $G\in\{3,5,9\}$ after 64 episodes. Training continued to 256 and then to 1000 episodes for the reference $4$--$1$ KAN with $G=5$, the two other KANs with the lowest validation penalties, and the MLP. Each continuation retained the network weights, Adam state, and random generator states. To assess the effect of training duration, the weights at episodes 256 and 1000 were compared directly. Three weeks starting on days 25, 80, and 335 were used to compare architectures and select a symbolic policy. Evaluating each of the three runs on all three weeks gave nine comparisons per architecture.
 
-До заключительных испытаний зафиксировали четыре регулятора. Для KAN $4$--$1$ с $G=5$ выбрали формулу запуска 47 (эпизод 816) и соответствующую исходную сеть. Среди трёх формул этой архитектуры у выбранной была наименьшая среднеквадратическая ошибка команды (RMSE 0,043) на состояниях, которые посещала соответствующая сеть при валидации. Для MLP выбрали веса с наименьшим валидационным штрафом среди трёх запусков (запуск 23, эпизод 312). Четвёртым регулятором был штатный ПИ-регулятор.
+Four controllers were selected before the final tests. For the $4$--$1$ KAN with $G=5$, the formula and its source network came from seed 47, episode 816. Of the three formulas for this architecture, it had the lowest root mean square error (RMSE 0.043) in the command on validation states visited by its source network. For the MLP, the checkpoint with the lowest validation penalty across all three runs came from seed 23, episode 312. The fourth controller was the built-in PI controller.
 
-Заключительная проверка охватывала десять четырёхсуточных периодов одного погодного года (дни начала приведены в табл.~\ref{tab:days}). Периоды вместе с суточным прогревом не пересекались с датами обучения, валидации и предшествующих испытаний. Условия старта и погода для всех регуляторов совпадали. Критерий замены требовал, чтобы на каждом периоде расход формулы не превышал 105\% расхода исходной KAN, а прирост дискомфорта не превышал 0,5~°C·ч в пересчёте на сутки (2~°C·ч за четыре дня). Те же суточные допуски применялись при сравнении архитектур по неделям.
+The final evaluation covered ten four-day periods in the same weather year (start days in Table~\ref{tab:days}). Neither these periods nor their one-day warm-ups overlapped with training, validation, or earlier test periods. All controllers faced the same initial conditions and weather. For every period, the replacement criterion required the formula to use at most 105\% of the electricity used by the source KAN and to incur at most 0.5~°C·h of additional discomfort per day (2~°C·h over four days). The same daily allowances were used for the weekly architecture comparisons.
 
-Во второй серии на тех же десяти датах после прогрева отопление отключали до первого отсчёта с $T_r\leq18{,}5\degC$, но не дольше чем на 48~ч. После возврата управления регулятору модель работала ещё 48~ч. Восстановление фиксировалось в конце первого двухчасового интервала после возврата управления, на котором все 15-минутные отсчёты температуры были не ниже $20{,}5\degC$.
+A second series of tests used the same ten start days. After warm-up, heating was disabled until the first reading of $T_r\leq18.5\degC$ or until 48~h had elapsed, whichever came first. The controller then resumed operation for 48~h. Recovery time was measured from the return of control to the end of the first two-hour interval in which every 15-min temperature reading was at least $20.5\degC$.
 
 \section{Results}
 \subsection{Training and Architecture Selection}
-При увеличении длительности обучения с 256 до 1000 эпизодов средний недельный штраф MLP на момент окончания обучения снизился с 805,70 до 432,90, а KAN $4$--$1$ с $G=5$~--- с 1040,25 до 402,30. Наименьший итоговый штраф среди трёх финалистов KAN был у $4$--$1$ с $G=9$ (394,01). У $4$--$4$--$1$ с $G=5$ он составил 671,01.
+Extending training from 256 to 1000 episodes reduced the mean weekly penalty of the final MLP policy from 805.70 to 432.90 and that of the $4$--$1$ KAN with $G=5$ from 1040.25 to 402.30. Among the three KAN finalists, the $4$--$1$ network with $G=9$ achieved the lowest final penalty (394.01). The $4$--$4$--$1$ network with $G=5$ reached 671.01.
 
-Кривые валидационного штрафа на рис.~\ref{fig:training} показывают различия между запусками. У KAN $4$--$1$ с $G=5$ к концу обучения штраф менялся мало. В каждом запуске средние за две последние последовательные группы по 16 проверок различались менее чем на единицу. У KAN со скрытым слоем в запуске 11 штраф вырос с минимума 82,85 на эпизоде 568 до 120,86 на эпизоде 1000.
+The validation curves in Fig.~\ref{fig:training} show how training varied across seeds. The penalty of the $4$--$1$ KAN with $G=5$ changed little late in training. In each run, the mean penalties for the last two consecutive groups of 16 evaluations differed by less than one unit. For the KAN with a hidden layer and seed 11, the penalty rose from a minimum of 82.85 at episode 568 to 120.86 at episode 1000.
 \begin{figure}[tb]
 \centering\includegraphics[width=\columnwidth]{figures/training.pdf}
-\caption{Валидационный штраф детерминированных политик. Цвета соответствуют трём запускам. Пунктир отмечает эпизод 256.}
+\caption{Validation penalty of the deterministic policies. Colors identify the three training seeds. The vertical dotted line marks episode 256.}
 \label{fig:training}
 \end{figure}
 
 \subsection{Replacing the Network with a Formula}
-Для каждого запуска из версии сети с минимальным валидационным штрафом извлекалась своя формула. У однослойной KAN с $G=5$ такие формулы уложились в оба допуска в восьми из девяти сравнений (табл.~\ref{tab:export}). При $G=9$ у однослойной сети был самый низкий средний штраф, но после замены формулой средний дискомфорт достиг 52,59~°C·ч за неделю.
+For each run, a separate formula was extracted from the checkpoint with the lowest validation penalty. The formulas for the single-layer KAN with $G=5$ met both tolerances in eight of nine comparisons (Table~\ref{tab:export}). The single-layer network with $G=9$ had the lowest mean penalty, but its formulas produced a mean weekly discomfort of 52.59~°C·h.
 \begin{table}[tb]
-\caption{Средний недельный штраф и число сравнений, в которых формула уложилась в оба допуска относительно своей сети (три недели для каждого из трёх запусков)}
+\caption{Mean weekly penalty and number of comparisons in which the formula met both tolerances relative to its source network (three weeks for each of three seeds)}
 \label{tab:export}\centering
 \begin{tabular}{lrrrc}
 \toprule
-KAN & $G$ & $J$ сети & $J$ формулы & В допусках\\
+KAN & $G$ & Network $J$ & Formula $J$ & Within limits\\
 \midrule
-$4$--$1$ & 5 & 395,82 & 403,65 & 8/9\\
-$4$--$1$ & 9 & 387,80 & 645,86 & 2/9\\
-$4$--$4$--$1$ & 5 & 413,31 & 476,92 & 3/9\\
+$4$--$1$ & 5 & 395.82 & 403.65 & 8/9\\
+$4$--$1$ & 9 & 387.80 & 645.86 & 2/9\\
+$4$--$4$--$1$ & 5 & 413.31 & 476.92 & 3/9\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Для выбранной однослойной политики формула имеет вид
+For the selected single-layer policy, the command is
 \begin{align}
  u &\simeq \tfrac12(1-\tanh q),\label{eq:formula}\\
- q &= 1{,}8912 x_2-0{,}7812 x_3+0{,}0246 x_4 \nonumber\\
-   &\quad +1{,}9307\sin(2{,}0325 x_1-2{,}1847)+0{,}5468. \nonumber
+ q &= 1.8912 x_2-0.7812 x_3+0.0246 x_4 \nonumber\\
+   &\quad +1.9307\sin(2.0325 x_1-2.1847)+0.5468. \nonumber
 \end{align}
-В~\eqref{eq:formula} коэффициенты округлены. В симуляторе использовались коэффициенты полной точности. Когда каждый регулятор самостоятельно управлял насосом на двух валидационных периодах, средний штраф за 48~ч составил 87,75 у формулы, 86,79 у исходной KAN и 77,17 у MLP.
+The coefficients in~\eqref{eq:formula} are rounded for display. The simulator used the full-precision values. When each controller operated the heat pump independently over the two validation periods, the mean 48-h penalty was 87.75 for the formula, 86.79 for the source KAN, and 77.17 for the MLP.
 
 \begin{figure*}[t]
 \centering\includegraphics[width=.96\textwidth]{figures/cold-start.pdf}
-\caption{Проверка предсказания, полученного из формулы. Слева точки показывают команды при фактических входах, линия~--- отклик при фиксированных остальных входах. Выделен диапазон, в котором команда падает при остывании комнаты. Справа для дня 347 показаны траектории после одной и той же паузы отопления. Горизонтальная линия соответствует порогу восстановления 20,5~°C.}
+\caption{Testing the response predicted by the formula. In (a), points are commands issued at observed states. The curve shows how the command varies with room temperature when the other inputs are held fixed. Shading marks the range in which the command decreases as the room cools. Panel (b) shows room temperature after the same heating outage on day 347. The horizontal line marks the recovery threshold of 20.5~°C.}
 \label{fig:cold}
 \end{figure*}
 
 \subsection{Performance on Unseen Weather Periods}
-На десяти отложенных периодах средний штраф формулы оказался на 9,2\% меньше, чем у MLP (табл.~\ref{tab:holdout}). В среднем за четыре дня формула расходовала на 14,17~кВт·ч больше, но снизила дискомфорт с 8,41 до 1,93~°C·ч. В пяти периодах меньший штраф показала формула, в остальных пяти~--- MLP. Наибольший выигрыш относительно MLP пришёлся на период с началом в день 274 (табл.~\ref{tab:days}).
+Across the ten held-out periods, the formula's mean penalty was 9.2\% lower than the MLP's (Table~\ref{tab:holdout}). Over four days, the formula used an additional 14.17~kWh on average, while reducing mean discomfort from 8.41 to 1.93~°C·h. The formula had the lower penalty in five periods and the MLP in the other five. The largest advantage over the MLP occurred in the period starting on day 274 (Table~\ref{tab:days}).
 
-Штатный ПИ-регулятор опередил формулу по штрафу во всех десяти периодах. Формула уложилась в оба допуска относительно исходной KAN в восьми периодах из десяти. В периоды с началом в дни 107 и 274 расход электроэнергии превысил допуск. По дискомфорту допуск соблюдён на всех датах. Таким образом, заранее заданный критерий замены не выполнен.
+The built-in PI controller achieved a lower penalty than the formula in all ten periods. The formula met both tolerances relative to the source KAN in eight of ten periods. Electricity use exceeded the tolerance in the periods starting on days 107 and 274. Discomfort remained within tolerance in every period. The formula therefore fell short of the prespecified replacement criterion.
 \begin{table}[tb]
-\caption{Средние результаты за 96~ч на десяти отложенных периодах того же погодного года}
+\caption{Mean 96-h results for ten held-out periods in the same weather year}
 \label{tab:holdout}\centering
 \begin{tabular}{lrrr}
 \toprule
-Контроллер & $J$ & $E$, кВт·ч & $D$, °C·ч\\
+Controller & $J$ & $E$, kWh & $D$, °C·h\\
 \midrule
-Формула & 180,00 & 170,17 & 1,93\\
-Исходная KAN & 178,33 & 168,51 & 1,92\\
-MLP & 198,24 & 156,00 & 8,41\\
-Штатный ПИ & 152,68 & 141,45 & 2,22\\
+Formula & 180.00 & 170.17 & 1.93\\
+Source KAN & 178.33 & 168.51 & 1.92\\
+MLP & 198.24 & 156.00 & 8.41\\
+Built-in PI & 152.68 & 141.45 & 2.22\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Cold-Start Diagnosis and Intervention}
-В~\eqref{eq:formula} комнатная температура входит только в аргумент синуса. При фиксированных остальных входах команда максимальна, когда этот аргумент равен $-\pi/2$. По~\eqref{eq:state} это соответствует $T_r^*\simeq20{,}094\degC$. При дальнейшем остывании до $18\degC$ команда уменьшается. Например, при $T_o=3\degC$, $m_{t-1}=0{,}25$ и $L_t=21\degC$ она равна 0,874 в точке максимума, 0,716 при $19\degC$ и 0,208 при $18\degC$. Ниже $18\degC$ первый вход остаётся равным единице.
+In~\eqref{eq:formula}, room temperature enters only through the argument of the sine. With the other inputs held fixed, the command reaches its maximum when this argument equals $-\pi/2$. By~\eqref{eq:state}, the corresponding room temperature is $T_r^*\simeq20.094\degC$. As the room cools further to $18\degC$, the command decreases. For example, with $T_o=3\degC$, $m_{t-1}=0.25$, and $L_t=21\degC$, the command is 0.874 at the peak, 0.716 at $19\degC$, and 0.208 at $18\degC$. Below $18\degC$, the first input remains clipped at one.
 
-При обычном старте ни одна из 3840 команд формулы не пришлась на диапазон $18<T_r<T_r^*$. После отключения отопления в десяти испытаниях в этот диапазон попали 282 из 1920 команд (14,69\%). Чтобы проверить влияние обнаруженного спада, в формуле заменили $T_r$ на $\max(T_r,T_r^*)$. Три остальных входа по-прежнему поступали из модели. На рис.~\ref{fig:cold} этот вариант обозначен «С фиксацией на пике». Повторного обучения он не требовал.
+During normal starts, none of the formula's 3840 commands were issued at $18<T_r<T_r^*$. After a heating outage, 282 of 1920 commands (14.69\%) fell in this range across the ten tests. To test the effect of this decline, the formula was evaluated with $\max(T_r,T_r^*)$ in place of $T_r$. The other three inputs continued to come from the building model. This variant, labeled “Input held at peak” in Fig.~\ref{fig:cold}, required no further training.
 
-В восьми из десяти испытаний температура за время отключения достигла $18{,}5\degC$ или опустилась ниже. Только эти восемь холодных стартов вошли в табл.~\ref{tab:recovery}. После изменения формулы средний недогрев снизился с 14,19 до 4,43~°C·ч. Он уменьшился в шести сценариях, а в двух других был нулевым у обеих версий. Наибольший выигрыш во времени восстановления наблюдался в день 360 (с 20,50 до 6,25~ч).
+In eight of ten tests, room temperature reached $18.5\degC$ or lower during the outage. Table~\ref{tab:recovery} covers these eight cold starts. Modifying the formula reduced mean underheating from 14.19 to 4.43~°C·h. Underheating decreased in six cases and was zero with both formulas in the other two. The largest reduction in recovery time occurred on day 360, from 20.50 to 6.25~h.
 \begin{table}[tb]
-\caption{Восстановление после восьми холодных стартов}
+\caption{Recovery after the eight outages in which the room cooled to the cold-start threshold}
 \label{tab:recovery}\centering
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcrrr@{}}
 \toprule
-Контроллер & Успех & Время, ч & $E$, кВт·ч & Недогрев, °C·ч\\
+Controller & Recovered & Time, h & $E$, kWh & Underheating, °C·h\\
 \midrule
-Формула & 8/8 & 11,53 & 112,63 & 14,19\\
-Исходная KAN & 6/8 & --- & 108,85 & 36,97\\
-MLP & 8/8 & 9,47 & 99,48 & 9,36\\
-Штатный ПИ & 8/8 & 5,66 & 98,00 & 4,36\\
-Фиксация на пике & 8/8 & 6,41 & 113,39 & 4,43\\
+Formula & 8/8 & 11.53 & 112.63 & 14.19\\
+Source KAN & 6/8 & --- & 108.85 & 36.97\\
+MLP & 8/8 & 9.47 & 99.48 & 9.36\\
+Built-in PI & 8/8 & 5.66 & 98.00 & 4.36\\
+Input held at peak & 8/8 & 6.41 & 113.39 & 4.43\\
 \bottomrule
 \end{tabular}
 \end{table}
-Исходная KAN в двух случаях не восстановила температуру за 48~ч, поэтому для неё среднее время по всем восьми стартам в таблице не приводится. Недогрев измерялся относительно нижней границы комфорта по расписанию. Для восстановления использовался фиксированный порог $20{,}5\degC$, поэтому нулевой недогрев возможен и до достижения этого порога.
+The source KAN did not meet the recovery criterion within 48~h in two cases, so the table omits its mean recovery time across all eight starts. Underheating is measured relative to the scheduled lower comfort limit. Recovery uses a fixed threshold of $20.5\degC$, so a room can register zero underheating before reaching the recovery threshold.
 
 \section{Discussion and Limitations}
-Выбор архитектуры зависит от того, в каком виде будет работать регулятор. На трёх сравнительных неделях наименьший средний штраф исходной сети дала однослойная KAN с девятью интервалами. При самостоятельном управлении на тех же неделях меньший штраф дали формулы сетей с пятью интервалами и без скрытого слоя. Даже для этой архитектуры близкие средние значения штрафа скрывают перерасход энергии на отдельных датах.
+The preferred architecture depends on how the controller will be deployed. Across the three comparison weeks, the single-layer KAN with nine grid intervals had the lowest mean penalty when the network controlled the building. When the extracted formulas controlled the building over those same weeks, the single-layer architecture with five intervals had the lowest mean penalty. Even for that architecture, similar mean penalties masked excess electricity use in individual periods.
 
-Ошибка приближения, измеренная на обычных траекториях, не характеризует команды в диапазоне температур, который на этих траекториях не встречался. Явное выражение позволило определить температуру, ниже которой команда начинала ослабевать. Фиксация температурного вклада на уровне максимума позволила измерить, как этот спад влияет на восстановление. После этой правки комната быстрее прогревалась, но расход электроэнергии вырос. Штатный ПИ-регулятор при меньшем расходе в среднем восстанавливал температуру быстрее, чем обе версии формулы.
+Approximation error measured on normal trajectories does not characterize the commands a controller will issue at temperatures outside those trajectories. The explicit expression identified the temperature below which the heating command began to weaken as the room cooled. Holding the temperature contribution at its peak made it possible to measure the effect of that decline on recovery. With this change, the room warmed up faster and the heating system used more electricity. The built-in PI controller restored room temperature faster on average than either version of the formula while using less electricity.
 
-Выводы ограничены одной тепловой зоной, одним погодным годом и выбранными весами штрафа~\eqref{eq:cost}. Обычные и холодные пуски на одних датах позволяют изучить эффект отключения в этих условиях. Для оценки работы в другом климате или здании нужны отдельные испытания. Три запуска также не позволяют судить, насколько часто обучение приводит к температурной зависимости такого вида. Порог $T_r^*$ относится к выбранной формуле.
+These findings apply to one thermal zone, one weather year, and the weights in~\eqref{eq:cost}. Normal and cold starts on the same dates allow the effect of the outage to be examined under those conditions. Performance in another climate or building requires separate tests. Three training seeds are also insufficient to establish how often training produces this temperature response. The threshold $T_r^*$ is specific to the selected formula.
 
 \section{Conclusion}
-Из обученной KAN получен закон управления тепловым насосом, который можно вычислить по четырём наблюдениям без обращения к сети. На отложенных периодах он дал меньший средний штраф, чем MLP, однако требование к замене исходной KAN на каждой дате не выполнено. Анализ выражения позволил предсказать ослабление нагрева при остывании комнаты. В восьми испытаниях с холодным стартом изменение этого участка формулы сократило время восстановления в среднем на 5,1~ч.
+The trained KAN yielded a heat pump control law that can be evaluated from four observations without running the network. On held-out periods, the formula achieved a lower mean penalty than the MLP but fell short of the requirement for replacing the source KAN in every period. Analysis of the expression predicted that the heating command would weaken as the room cooled. In eight cold-start tests, modifying this part of the formula reduced mean recovery time by 5.1~h.
 
 \appendix[Experimental Details]
-Для первичного отбора в каждом запуске находили минимум валидационного штрафа, затем усредняли эти минимумы по трём запускам (табл.~\ref{tab:screen}). Обучающие эпизоды начинались в дни 8, 34, 48, 62, 76, 90, 104, 300, 320 и 344. В каталоге \code{experiments/} репозитория доступны результаты по запускам и девять формул с полными коэффициентами (эксперимент \code{16-12-2026-14-40-32-017}). Конфигурации и команды для повторения испытаний при обычном и холодном пуске приведены в экспериментах \code{16-12-2026-15-36-09-901} и \code{16-12-2026-15-36-44-919} соответственно.
+Initial screening used the minimum validation penalty in each run, averaged over the three seeds (Table~\ref{tab:screen}). Training episodes started on days 8, 34, 48, 62, 76, 90, 104, 300, 320, and 344. The repository's \code{experiments/} directory contains the per-run results and nine formulas with full-precision coefficients in experiment \code{16-12-2026-14-40-32-017}. Experiments \code{16-12-2026-15-36-09-901} and \code{16-12-2026-15-36-44-919} provide the configurations and commands for reproducing the normal-start and cold-start tests, respectively.
 \begin{table}[htbp]
-\caption{Средний минимум валидационного $J$ за 64 эпизода}
+\caption{Minimum validation penalty over 64 episodes, averaged across seeds}
 \label{tab:screen}\centering
 \begin{tabular}{lrrr}
-\toprule Топология & $G=3$ & $G=5$ & $G=9$\\ \midrule
-$4$--$1$ & 189,99 & 177,26 & 177,21\\
-$4$--$2$--$1$ & 199,44 & 200,34 & 187,89\\
-$4$--$4$--$1$ & 193,03 & 184,43 & 190,89\\
-$4$--$4$--$2$--$1$ & 215,44 & 185,65 & 190,46\\
+\toprule Topology & $G=3$ & $G=5$ & $G=9$\\ \midrule
+$4$--$1$ & 189.99 & 177.26 & 177.21\\
+$4$--$2$--$1$ & 199.44 & 200.34 & 187.89\\
+$4$--$4$--$1$ & 193.03 & 184.43 & 190.89\\
+$4$--$4$--$2$--$1$ & 215.44 & 185.65 & 190.46\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-В табл.~\ref{tab:seeds} для каждого запуска однослойной KAN с $G=5$ указан эпизод, из которого получена формула. RMSE рассчитана по 384 состояниям исходной сети за два валидационных периода. Для MLP с тем же начальным значением генератора веса выбирались отдельно. Последние три столбца содержат средний недельный штраф за три недели испытаний каждого регулятора.
+Table~\ref{tab:seeds} lists the episode from which the formula was extracted for each run of the single-layer KAN with $G=5$. Command RMSE was calculated on the 384 states visited by the source network over the two validation periods. The MLP checkpoint was selected separately for each seed. The last three columns report each controller's mean weekly penalty across the three test weeks.
 \begin{table}[htbp]
-\caption{Сравнительные недели после обучения до 1000 эпизодов}
+\caption{Weekly comparisons for checkpoints selected during 1000 training episodes}
 \label{tab:seeds}\centering
 \begin{tabular}{@{}rrrrrr@{}}
 \toprule
-Запуск & Эпизод KAN & RMSE & $J$ сети & $J$ формулы & $J$ MLP\\
+Seed & KAN episode & RMSE & KAN $J$ & Formula $J$ & MLP $J$\\
 \midrule
-11 & 608 & 0,112 & 386,01 & 403,93 & 392,30\\
-23 & 536 & 0,075 & 402,02 & 406,68 & 474,08\\
-47 & 816 & 0,043 & 399,42 & 400,36 & 449,20\\
+11 & 608 & 0.112 & 386.01 & 403.93 & 392.30\\
+23 & 536 & 0.075 & 402.02 & 406.68 & 474.08\\
+47 & 816 & 0.043 & 399.42 & 400.36 & 449.20\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-В каждой строке табл.~\ref{tab:days} регуляторы сравниваются на одном и том же четырёхсуточном периоде. В период с началом в день 274 расход исходной сети был небольшим (29,68~кВт·ч). Формула израсходовала на 3,13~кВт·ч больше, что составило около 10,5\% расхода сети при допустимой прибавке 5\%.
+Each row of Table~\ref{tab:days} compares the controllers over the same four-day period. In the period starting on day 274, the source network used just 29.68~kWh. The formula used an additional 3.13~kWh, an increase of about 10.5\% against an allowance of 5\%.
 
 \begin{table}[htbp]
-\caption{Штраф на каждом из новых четырёхсуточных отрезков}
+\caption{Penalty in each held-out four-day period}
 \label{tab:days}\centering
 \begin{tabular}{rrrrr}
-\toprule День & Формула & KAN & MLP & ПИ\\ \midrule
-1   & 243,14 & 242,47 & 283,10 & 225,28\\
-15  & 222,36 & 223,46 & 243,98 & 215,59\\
-43  & 222,26 & 221,73 & 228,30 & 195,67\\
-107 & 128,85 & 126,11 & 213,81 & 56,58\\
-117 & 171,24 & 171,77 & 137,47 & 134,91\\
-274 & 74,25  & 68,03  & 191,92 & 41,95\\
-303 & 159,09 & 155,82 & 155,46 & 126,69\\
-313 & 193,27 & 186,94 & 172,53 & 169,04\\
-347 & 180,16 & 179,67 & 162,48 & 165,52\\
-360 & 205,38 & 207,31 & 193,37 & 195,53\\
+\toprule Start day & Formula & KAN & MLP & PI\\ \midrule
+1   & 243.14 & 242.47 & 283.10 & 225.28\\
+15  & 222.36 & 223.46 & 243.98 & 215.59\\
+43  & 222.26 & 221.73 & 228.30 & 195.67\\
+107 & 128.85 & 126.11 & 213.81 & 56.58\\
+117 & 171.24 & 171.77 & 137.47 & 134.91\\
+274 & 74.25  & 68.03  & 191.92 & 41.95\\
+303 & 159.09 & 155.82 & 155.46 & 126.69\\
+313 & 193.27 & 186.94 & 172.53 & 169.04\\
+347 & 180.16 & 179.67 & 162.48 & 165.52\\
+360 & 205.38 & 207.31 & 193.37 & 195.53\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{otherlanguage}{english}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
-\end{otherlanguage}
 \end{document}

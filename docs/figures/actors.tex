@@ -11,11 +11,11 @@
   heading/.style={font=\small\bfseries}, labeltext/.style={font=\scriptsize}
 ]
   \begin{scope}
-    \node[heading] at (3.45,3.8) {(а) MLP \(4\!-\!4\!-\!1\)};
-    \node[labeltext] at (.3,3.25) {Входы};
-    \node[labeltext] at (2.65,3.25) {Скрытый слой};
-    \node[labeltext] at (4.95,3.25) {Выход актора};
-    \node[labeltext] at (6.6,3.25) {Команда};
+    \node[heading] at (3.45,3.8) {(a) MLP \(4\!-\!4\!-\!1\)};
+    \node[labeltext] at (.3,3.25) {Inputs};
+    \node[labeltext] at (2.65,3.25) {Hidden layer};
+    \node[labeltext] at (4.95,3.25) {Actor output};
+    \node[labeltext] at (6.6,3.25) {Command};
     \foreach \i/\y in {1/2.75,2/2.03,3/1.31,4/.59}{
       \node[input] (mx\i) at (.3,\y) {\(x_{\i}\)};
       \node[hidden] (mh\i) at (2.65,\y) {\(h_{\i}\)};
@@ -30,11 +30,11 @@
     \node at (3.45,-.08) {\(h=\tanh(Wx+a),\qquad \mu(x)=v^\top h+b\)};
   \end{scope}
   \begin{scope}[xshift=8.5cm]
-    \node[heading] at (3.45,3.8) {(б) KAN \(4\!-\!1\), сетка \(G=5\)};
-    \node[labeltext] at (.3,3.25) {Входы};
-    \node[labeltext] at (2.65,3.25) {Функции на связях};
-    \node[labeltext] at (4.95,3.25) {Выход актора};
-    \node[labeltext] at (6.6,3.25) {Команда};
+    \node[heading] at (3.45,3.8) {(b) KAN \(4\!-\!1\), grid \(G=5\)};
+    \node[labeltext] at (.3,3.25) {Inputs};
+    \node[labeltext] at (2.65,3.25) {Edge functions};
+    \node[labeltext] at (4.95,3.25) {Actor output};
+    \node[labeltext] at (6.6,3.25) {Command};
     \node[sum] (km) at (4.95,1.67) {\(\mu(x)\)};
     \node (ku) at (6.6,1.67) {\(u_t\)};
     \foreach \i/\y in {1/2.75,2/2.03,3/1.31,4/.59}{

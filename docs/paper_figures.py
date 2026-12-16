@@ -30,8 +30,8 @@ def training():
         ax.set_title(title, fontsize=8, pad=2)
         ax.set_xticks([0, 500, 1000])
     grid[0,0].legend(fontsize=5.8, handlelength=1, borderpad=.15, labelspacing=.12)
-    fig.supxlabel("Эпизоды", fontsize=8)
-    fig.supylabel("Валидационный штраф за 48 ч", fontsize=8)
+    fig.supxlabel("Training episodes", fontsize=8)
+    fig.supylabel("48 h validation penalty", fontsize=8)
     fig.savefig(DOCS/"figures/training.pdf")
     plt.close(fig)
 
@@ -40,25 +40,25 @@ def cold_start():
     cfg = config(NORMAL)
     rule, peak = formula_functions(NORMAL, cfg)
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.1, 2.55), layout="constrained")
-    for path, label, color in [(NORMAL, "Обычный старт", "#c5c6cb"), (COLD, "После отключения", "#73a9c5")]:
+    for path, label, color in [(NORMAL, "Normal start", "#c5c6cb"), (COLD, "After heating outage", "#73a9c5")]:
         data = [r for day in cfg["days"] for r in rows(path/f"trace-{day}.csv") if r["controller"]=="formula"]
         left.scatter([float(r["pre_room"]) for r in data], [float(r["command"]) for r in data],
                      s=2, alpha=.5, color=color, label=label, rasterized=True)
     t = np.linspace(17, 26, 451)
-    left.plot(t, rule(np.clip((21-t)/3,-1,1), 0, -.5, 1), color="#722e44", lw=1.5, label="При фиксированных входах")
+    left.plot(t, rule(np.clip((21-t)/3,-1,1), 0, -.5, 1), color="#722e44", lw=1.5, label="Other inputs held fixed")
     left.axvspan(18,21-3*peak,color="#dc973a",alpha=.15)
-    left.set(xlabel="Температура перед командой, °C", ylabel="Команда насосу", ylim=(-.03,1.04))
-    left.set_title("(а) Отклик формулы", fontsize=9)
+    left.set(xlabel="Room temperature before command (°C)", ylabel="Heat pump command", ylim=(-.03,1.04))
+    left.set_title("(a) Formula response", fontsize=9)
     left.legend(fontsize=6, loc="upper right")
     data = rows(COLD/"trace-347.csv")
-    for key, label, color, ls in [("formula","Формула","#722e44","-"), ("clamped","С фиксацией на пике","#17679a","--"),
-                                   ("PI","Штатный PI","#308261",":")]:
+    for key, label, color, ls in [("formula","Formula","#722e44","-"), ("clamped","Input held at peak","#17679a","--"),
+                                   ("PI","Built-in PI","#308261",":")]:
         part = [r for r in data if r["controller"]==key]
         right.plot(np.arange(len(part)+1)/4, [float(part[0]["pre_room"]), *[float(r["zone_c"]) for r in part]],
                    label=label, color=color, ls=ls, lw=1.35)
     right.axhline(20.5, lw=.7, ls="-.", color=".4")
-    right.set(xlabel="Часы после возврата управления", ylabel="Температура в комнате, °C", xlim=(0,48))
-    right.set_title("(б) Восстановление, день 347", fontsize=9)
+    right.set(xlabel="Time since control resumed (h)", ylabel="Room temperature (°C)", xlim=(0,48))
+    right.set_title("(b) Recovery on day 347", fontsize=9)
     right.legend(fontsize=6)
     fig.savefig(DOCS/"figures/cold-start.pdf", dpi=250)
     plt.close(fig)
