@@ -1,0 +1,100 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "old_library": "16-12-2026-12-33-27-636",
+  "mlp_long": "16-12-2026-09-50-54-646",
+  "direct_symbolic": "16-12-2026-13-18-01-345",
+  "weekly_protocol": "16-12-2026-00-52-52-098",
+  "seeds": [
+    11,
+    23,
+    47
+  ],
+  "validation_every": 8,
+  "screen_episodes": 64,
+  "final_episodes": 256,
+  "reference": "pykan_4-1_g5",
+  "comparison": "MLP",
+  "selection": "Reference plus two best other pykan architectures by mean of per-seed minimum validation J through 64, then trainable parameters then name. MLP 4-4-1 is the paired control at every budget.",
+  "train": "Only simulator reward and on-policy PPO advantages; library cubic KAN, frozen grid. Original PPO protocol. Fixed budgets, no plateau rule.",
+  "tests": {
+    "pilot": [
+      22,
+      114,
+      332
+    ],
+    "weekly": [
+      124,
+      279,
+      352
+    ],
+    "additional": [
+      54,
+      95,
+      290
+    ],
+    "long": [
+      68,
+      138,
+      324
+    ],
+    "matrix": [
+      25,
+      80,
+      335
+    ]
+  },
+  "controls": {
+    "pilot_open_loop": {
+      "day": 12,
+      "actions": [
+        0.15,
+        0.65
+      ]
+    },
+    "weekly": [
+      "PI",
+      "constant",
+      "fixed_room"
+    ],
+    "additional": [
+      "PI",
+      "hold"
+    ]
+  },
+  "hypotheses": {
+    "parity": "Energy <=1.05 of MLP and discomfort <=MLP+0.5 degree-hours/day in >=8/9 pairs",
+    "rule": "Energy <=1.05 of own pykan and discomfort <=pykan+0.5 degree-hours/day in 9/9 pairs",
+    "feedback": "J at least 5% lower than both fixed-room and selected constant in >=6/9 pairs",
+    "architecture": "J at least 10% lower than reference with energy <=1.05 of reference in >=6/9 pairs"
+  },
+  "symbolic": {
+    "candidates": [
+      "x",
+      "x^2",
+      "x^3",
+      "x^4",
+      "tanh",
+      "sin",
+      "abs"
+    ],
+    "weight_simple": 0.8,
+    "calibration_points": 257,
+    "calibration_seed": 20261216,
+    "calibration": "Uniform marginal grid for single layer; uniform independent observations on [-1,1]^4 for deep KAN. No training labels."
+  },
+  "optimizer_control": "32-episode matched pykan/MLP PPO sensitivity using full-rollout L-BFGS, 5 inner iterations, LR 0.1, compared with standard PPO-Adam. Loss evaluations and distribution of minibatches can differ.",
+  "variants": {
+    "pykan_4-1_g3": "16-12-2026-13-19-51-043",
+    "pykan_4-1_g5": "16-12-2026-13-19-51-663",
+    "pykan_4-1_g9": "16-12-2026-13-19-51-674",
+    "pykan_4-2-1_g3": "16-12-2026-13-19-51-683",
+    "pykan_4-2-1_g5": "16-12-2026-13-19-51-693",
+    "pykan_4-2-1_g9": "16-12-2026-13-19-51-703",
+    "pykan_4-4-1_g3": "16-12-2026-13-19-51-713",
+    "pykan_4-4-1_g5": "16-12-2026-13-19-51-724",
+    "pykan_4-4-1_g9": "16-12-2026-13-19-51-736",
+    "pykan_4-4-2-1_g3": "16-12-2026-13-19-51-748",
+    "pykan_4-4-2-1_g5": "16-12-2026-13-19-51-759",
+    "pykan_4-4-2-1_g9": "16-12-2026-13-19-51-770"
+  }
+}
