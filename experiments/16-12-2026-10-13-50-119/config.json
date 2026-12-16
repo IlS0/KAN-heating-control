@@ -1,0 +1,18 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "architecture": "KAN",
+  "mlp_control": "16-12-2026-09-50-54-646",
+  "seeds": [11, 23, 47],
+  "episode_budget": 256,
+  "reference_budget": 32,
+  "validation_every": 8,
+  "test_start_days": [68, 138, 324],
+  "test_duration_days": 7,
+  "study": "Matched-budget KAN-PPO from scratch, including extraction of symbolic policies.",
+  "selection": "Minimum mean validation penalty within each budget, earliest checkpoint on ties. Fixed initial seeds, data and PPO configuration inherited from the pilot.",
+  "formula_fit": "Existing pilot simplify procedure: first three training days for fitting, both validation days for pruning. Test weeks are reused from the MLP control and excluded from selection.",
+  "energy_margin_fraction": 0.05,
+  "daily_discomfort_margin_kh": 0.5,
+  "kan_vs_mlp_required_pairs": 8,
+  "formula_vs_kan_required_pairs": 9
+}
