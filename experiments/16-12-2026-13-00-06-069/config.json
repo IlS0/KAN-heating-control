@@ -1,0 +1,18 @@
+{
+  "teacher_arm": "16-12-2026-12-33-28-240",
+  "seeds": [11,23,47],
+  "labels": "Pre-tanh logit from validation-selected pykan PPO teacher with matching seed; uniform normalized inputs [-1,1]^4 via kan.utils.create_dataset. Shared data and teacher per seed.",
+  "train_count": 1000, "validation_count": 1000, "symbolic_calibration_count": 192,
+  "plant_test_days": [25,80,335], "duration_days": 7,
+  "pykan_version": "0.2.8", "width": [4,5,1], "grid": 3, "refined_grid": 10, "k": 3,
+  "optimizers": {"LBFGS": {"steps": 50, "lr": 1.0}, "Adam": {"steps": 1000, "lr": 0.001}},
+  "sparsity": 0.001, "symbolic_candidates": ["x","x^2","x^3","x^4","tanh","sin","abs"],
+  "pykan_workflow": "fit with sparsity, prune, fit, refine, fit, auto_symbolic, fit, symbolic_formula. All four fits use the chosen optimizer. CPU for pykan.",
+  "efficient_revision": "7b6ce1c87f18c8bc90c208f6b494042344216b11",
+  "efficient_module_sha256": "c2b984359fe483640fcc2313570bbbd2128eede99bdbf0fa586ec8e0e1a1ecb7",
+  "efficient": {"hidden":64,"batch":64,"lr":0.001,"weight_decay":0.0001,"gamma":0.8,"epochs":10,"classes":10},
+  "efficient_workflow": "Official MNIST loop with cross entropy on nearest of 10 evenly spaced heating commands; also matched continuous regression head with logit MSE. Native library initialization. CPU or CUDA.",
+  "criterion": "At most 5% more electricity and 3.5 extra degree-hours of discomfort per week vs matched PPO teacher in all nine seed/week pairs. Report student command RMSE. Prespecified final iteration; no selection on weekly results.",
+  "pykan_reference": "https://github.com/KindXiaoming/pykan/blob/master/hellokan.ipynb",
+  "efficient_reference": "https://github.com/Blealtan/efficient-kan/blob/7b6ce1c87f18c8bc90c208f6b494042344216b11/examples/mnist.py"
+}
