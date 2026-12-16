@@ -1,0 +1,10 @@
+{
+  "budget_study": "16-12-2026-14-40-32-017",
+  "fixed_formula": "16-12-2026-15-30-00-460",
+  "mlp_selection": "Lowest mean validation J across all three seeds and all checkpoints through episode 1000, ties by seed then episode.",
+  "validation": {"start_days": [40, 310], "days": 2},
+  "test": {"start_days": [25, 80, 335], "days": 7},
+  "comparison": "Descriptive paired replay of the previously evaluated weeks. Compare mean weekly J and test the original energy and comfort margins for each week.",
+  "energy_margin": 0.05,
+  "discomfort_margin_kh_per_day": 0.5
+}
