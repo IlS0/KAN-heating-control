@@ -1,0 +1,49 @@
+% Both panels use the same normalized inputs and deterministic output map.
+\begin{tikzpicture}[
+  x=1cm,y=1cm,font=\footnotesize,
+  input/.style={circle,draw=black!60,fill=white,inner sep=0pt,minimum size=5.8mm},
+  hidden/.style={input,draw=blue!45!black,fill=blue!5},
+  edgefunction/.style={rounded corners=1.4pt,draw=red!45!black,fill=red!5,
+                       minimum width=10mm,minimum height=5.6mm,inner sep=1pt},
+  sum/.style={rounded corners=2pt,draw=black!65,fill=black!4,inner sep=3pt},
+  wire/.style={draw=black!45,line width=.4pt},
+  flow/.style={draw=black!70,line width=.55pt,->,>=stealth},
+  heading/.style={font=\small\bfseries}, labeltext/.style={font=\scriptsize}
+]
+  \begin{scope}
+    \node[heading] at (3.45,3.8) {(а) MLP \(4\!-\!4\!-\!1\)};
+    \node[labeltext] at (.3,3.25) {Входы};
+    \node[labeltext] at (2.65,3.25) {Скрытый слой};
+    \node[labeltext] at (4.95,3.25) {Выход актора};
+    \node[labeltext] at (6.6,3.25) {Команда};
+    \foreach \i/\y in {1/2.75,2/2.03,3/1.31,4/.59}{
+      \node[input] (mx\i) at (.3,\y) {\(x_{\i}\)};
+      \node[hidden] (mh\i) at (2.65,\y) {\(h_{\i}\)};
+    }
+    \node[sum] (mm) at (4.95,1.67) {\(\mu(x)\)};
+    \node (mu) at (6.6,1.67) {\(u_t\)};
+    \foreach \i in {1,...,4}{
+      \foreach \j in {1,...,4}{\draw[wire] (mx\i) -- (mh\j);}
+      \draw[flow] (mh\i) -- (mm);
+    }
+    \draw[flow] (mm) -- node[above] {\(g\)} (mu);
+    \node at (3.45,-.08) {\(h=\tanh(Wx+a),\qquad \mu(x)=v^\top h+b\)};
+  \end{scope}
+  \begin{scope}[xshift=8.5cm]
+    \node[heading] at (3.45,3.8) {(б) KAN \(4\!-\!1\), сетка \(G=5\)};
+    \node[labeltext] at (.3,3.25) {Входы};
+    \node[labeltext] at (2.65,3.25) {Функции на связях};
+    \node[labeltext] at (4.95,3.25) {Выход актора};
+    \node[labeltext] at (6.6,3.25) {Команда};
+    \node[sum] (km) at (4.95,1.67) {\(\mu(x)\)};
+    \node (ku) at (6.6,1.67) {\(u_t\)};
+    \foreach \i/\y in {1/2.75,2/2.03,3/1.31,4/.59}{
+      \node[input] (kx\i) at (.3,\y) {\(x_{\i}\)};
+      \node[edgefunction] (kf\i) at (2.65,\y) {\(\phi_{\i}\)};
+      \draw[wire] (kx\i) -- (kf\i);
+      \draw[flow] (kf\i) -- (km);
+    }
+    \draw[flow] (km) -- node[above] {\(g\)} (ku);
+    \node at (3.45,-.08) {\(\mu(x)=b+\sum_{i=1}^{4}\phi_i(x_i)\)};
+  \end{scope}
+\end{tikzpicture}
