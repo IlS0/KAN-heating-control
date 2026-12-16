@@ -1,0 +1,11 @@
+{
+  "source": "16-12-2026-13-19-51-038",
+  "actors": ["MLP", "pykan_4-1_g5", "pykan_4-1_g9", "pykan_4-4-1_g5"],
+  "seeds": [11, 23, 47],
+  "start": 256,
+  "end": 1000,
+  "validation_every": 8,
+  "test_group": "matrix",
+  "hypothesis": "For each architecture, the policy at exactly 1000 episodes reduces weekly J by at least 5% relative to exactly 256 in at least 6 of 9 paired seed-week tests.",
+  "secondary": "Evaluate minimum-validation checkpoints through 256 and 1000 separately. Show raw validation per seed and the best-to-last gap. Export native pykan formulas from validation-selected checkpoints through 1000 and test closed-loop on the same three weeks. Formula acceptance uses the source energy and comfort margins."
+}
