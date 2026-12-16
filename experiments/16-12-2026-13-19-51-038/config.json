@@ -96,5 +96,10 @@
     "pykan_4-4-2-1_g3": "16-12-2026-13-19-51-748",
     "pykan_4-4-2-1_g5": "16-12-2026-13-19-51-759",
     "pykan_4-4-2-1_g9": "16-12-2026-13-19-51-770"
+  },
+  "continuation": {
+    "episodes": 32,
+    "initial": "Validation-selected 256-episode reference pykan and MLP. Compare numeric and converted pykan, and MLP, with original actor/critic/exploration weights, fresh Adam, paired RNG and weather. Select best extra checkpoint at 8,16,24,32 episodes on original validation days.",
+    "hypothesis": "Symbolic PPO continuation improves weekly J over the unmodified formula by >=5% in >=6/9 pairs on matrix weeks."
   }
 }

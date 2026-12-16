@@ -1,0 +1,206 @@
+"""Paired closed-loop tests, sensor interventions, and direct pykan formula export."""
+import argparse
+from copy import deepcopy
+from functools import partial
+import hashlib
+import json
+import multiprocessing as mp
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from .architecture_study import config, load, policy_for
+from .building import Building, DAY, STEP
+from .direct_symbolic import export, symbolize
+from .long_training import save_state
+from .paired_rl import finalists, snapshot
+from .pilot import write_csv
+from .train import Policy, evaluate, training_checks
+from .weekly import best_constant, episode, fixed_room
+
+
+def policy_at(folder,name,seed,budget):
+    cfg=config(folder)
+    base=name.removesuffix("_LBFGS")
+    policy=Policy("MLP") if base=="MLP" else policy_for(config(folder.parent/cfg["variants"][base]),seed)
+    best=load(snapshot(folder,name,seed,budget))
+    policy.load_state_dict(best["policy"])
+    return policy.eval(), best["episode"]
+
+
+def convert(actor,spec):
+    count=spec["calibration_points"]
+    if actor.net.depth==1:
+        inputs=torch.linspace(-1,1,count)[:,None].repeat(1,4)
+    else:
+        rng=torch.Generator().manual_seed(spec["calibration_seed"])
+        inputs=2*torch.rand((count,4),generator=rng)-1
+    symbolize(actor,inputs,spec["candidates"],spec["weight_simple"])
+
+
+def formula_entry(actor,states,original):
+    expression, numeric=export(actor)
+    def command(x):
+        return numeric(*np.asarray(x,dtype=float).T)
+    probe=np.vstack([states,np.random.default_rng(42).uniform(-1,1,(4096,4)).astype("float32")])
+    with torch.no_grad():
+        true=(1+actor(torch.from_numpy(probe)).tanh().numpy())/2
+    delta=np.abs(command(probe)-true)
+    if not np.isfinite(delta).all() or delta.max()>1e-4:
+        raise ValueError(f"Incorrect export, maximum error {delta.max()}")
+    err=command(states)-original
+    return command,dict(expression=str(expression),export_max=float(delta.max()),
+                        action_rmse=float(np.sqrt(np.mean(err**2))),action_max=float(np.abs(err).max()))
+
+
+def test_weeks(building,cfg,group,label,seed,budget,command):
+    if group=="plant":
+        days,duration=[12],2
+    else:
+        days=cfg["tests"][group]
+        duration=2 if group=="pilot" else 7
+    rows=[]
+    for day in days:
+        trace,m=episode(building,day,duration,command)
+        expected=np.arange(day*DAY+STEP,(day+duration)*DAY+STEP,STEP)
+        np.testing.assert_array_equal(expected,[r["time_s"] for r in trace])
+        if not np.isfinite(list(m.values())).all():
+            raise ValueError(f"Nonfinite {label}, seed {seed}, day {day}")
+        for key in ["underheating_kh","overheating_kh"]:
+            m[key]=sum(r[key] for r in trace)
+        weather=np.round([r["outdoor_c"] for r in trace],5).astype("<f8")
+        rows.append(dict(group=group,controller=label,budget=budget,seed=seed,day=day,
+                         weather=hashlib.sha256(weather.tobytes()).hexdigest(),**m))
+    return rows
+
+
+def groups_for(cfg,name,budget):
+    if budget==64:
+        return ["matrix"]
+    if name.endswith("_LBFGS"):
+        return ["pilot","weekly"]
+    if budget==32:
+        return ["pilot","weekly","additional","long"]
+    return ["long","matrix"]
+
+
+def run_job(job):
+    folder,name,seed,budget,with_rule=job
+    cfg=config(folder)
+    torch.set_num_threads(1)
+    building=Building()
+    rows=[]
+    try:
+        if name=="controls":
+            historical=config(folder.parent/cfg["weekly_protocol"])
+            constant=best_constant(building,historical,folder)
+            (folder/"constant.json").write_text(json.dumps(float(constant)))
+            for group in [*cfg["tests"],"plant"]:
+                controls=[("PI",None)]
+                if group=="plant":
+                    controls.extend((f"fixed_{v}",lambda x,v=v:v) for v in cfg["controls"]["pilot_open_loop"]["actions"])
+                if group=="weekly":
+                    controls.append(("constant",lambda x:constant))
+                if group=="additional":
+                    controls.append(("hold",lambda x:float((x[2]+1)/2)))
+                for label,cmd in controls:
+                    rows.extend(test_weeks(building,cfg,group,label,0,0,cmd))
+        else:
+            policy,n=policy_at(folder,name,seed,budget)
+            groups=groups_for(cfg,name,budget)
+            rule=None
+            if with_rule:
+                states=np.concatenate([evaluate(building,d,policy.command)[0] for d in [40,310]])
+                with torch.no_grad():
+                    original=(1+policy.actor(torch.from_numpy(states)).tanh().numpy())/2
+                sym,_=policy_at(folder,name,seed,budget)
+                convert(sym.actor,cfg["symbolic"])
+                rule,details=formula_entry(sym.actor,states,original)
+                details["episode"]=n
+                (folder/f"formula-{name}-{budget}-{seed}.json").write_text(json.dumps(details))
+            for group in groups:
+                controls=[(name,policy.command)]
+                if rule:
+                    controls.append((name+"_rule",rule))
+                if group=="weekly" and not name.endswith("_LBFGS"):
+                    controls.append((name+"_fixed_room",partial(fixed_room,policy)))
+                for label,cmd in controls:
+                    rows.extend(test_weeks(building,cfg,group,label,seed,budget,cmd))
+    finally:
+        building.close()
+    write_csv(folder/f"test-{name}-{budget}-{seed}.csv",rows)
+    print("tested",name,budget,seed,flush=True)
+
+
+def continue_rl(job):
+    folder,mode,seed=job
+    cfg=config(folder)
+    name="MLP" if mode=="MLP" else cfg["reference"]
+    policy,_=policy_at(folder,name,seed,256)
+    if mode=="symbolic":
+        convert(policy.actor,cfg["symbolic"])
+        for layer in policy.actor.net.symbolic_fun:
+            layer.affine.requires_grad_(True)
+    # Start all three branches from the same seed-specific weather and exploration streams.
+    rng=np.random.default_rng(10000+seed)
+    initial=dict(episode=0, policy=policy.state_dict(),optimizer=torch.optim.Adam(policy.parameters(),lr=.003).state_dict(),
+                 weather_rng=rng.bit_generator.state,torch_rng=torch.Generator().manual_seed(10000+seed).get_state())
+    building=Building()
+    hist=[]
+    best=None
+    try:
+        def factory():
+            return deepcopy(policy.actor)
+        # Discard pykan's cached forward tensors before copying a converted network.
+        if mode!="MLP":
+            policy.actor.net.cache_data=None
+        for row,p,_,_ in training_checks(building,"MLP" if mode=="MLP" else "KAN",seed,cfg["continuation"]["episodes"],
+                                         resume=initial,actor_factory=factory if mode!="MLP" else None):
+            hist.append(row)
+            if best is None or row["validation_penalty"]<best["score"]:
+                best=dict(score=row["validation_penalty"],episode=row["episode"],policy=deepcopy(p.state_dict()))
+        save_state(folder/"checkpoints"/f"continued-{mode}-{seed}.pt",best)
+        policy.load_state_dict(best["policy"])
+        cmd=policy.command
+        if mode=="symbolic":
+            states=np.concatenate([evaluate(building,d,policy.command)[0] for d in [40,310]])
+            with torch.no_grad():
+                target=(1+policy.actor(torch.from_numpy(states)).tanh().numpy())/2
+            cmd,detail=formula_entry(policy.actor,states,target)
+            detail["episode"]=best["episode"]
+            (folder/f"formula-continued-288-{seed}.json").write_text(json.dumps(detail))
+        write_csv(folder/f"continued-{mode}-{seed}.csv",hist)
+        write_csv(folder/f"test-continued_{mode}-288-{seed}.csv",
+                  test_weeks(building,cfg,"matrix","continued_"+mode,seed,288,cmd))
+    finally:
+        building.close()
+    print("continued",mode,seed,flush=True)
+
+
+def main(folder,workers,phase):
+    import kan
+    torch.set_num_threads(1)
+    cfg=config(folder)
+    seeds=cfg["seeds"]
+    names=["MLP",cfg["reference"],"MLP_LBFGS",cfg["reference"]+"_LBFGS"]
+    if phase=="early":
+        jobs=[(folder,n,s,32,n.startswith("pykan")) for n in names for s in seeds]
+        jobs.insert(0,(folder,"controls",0,0,False))
+    elif phase=="screen":
+        jobs=[(folder,n,s,64,False) for n in ["MLP",*cfg["variants"]] for s in seeds]
+    elif phase=="final":
+        jobs=[(folder,n,s,256,n!="MLP") for n in ["MLP",*finalists(folder)] for s in seeds]
+    else:
+        jobs=[(folder,n,s) for n in ["MLP","numeric","symbolic"] for s in seeds]
+    with mp.get_context("fork").Pool(workers,maxtasksperchild=1) as pool:
+        list(pool.imap_unordered(continue_rl if phase=="continue" else run_job,jobs))
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("folder",type=Path)
+    p.add_argument("phase",choices=["early","screen","final","continue"])
+    p.add_argument("--workers",type=int,default=8)
+    args=p.parse_args()
+    main(args.folder,args.workers,args.phase)

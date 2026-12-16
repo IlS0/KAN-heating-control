@@ -97,25 +97,39 @@ def rollout(building, policy, day):
             torch.from_numpy(advantages), torch.from_numpy(returns))
 
 
+def ppo_loss(policy, x, latent, old_logp, advantage, returns):
+    dist = Normal(policy.actor(x), policy.log_std.exp())
+    ratio = (dist.log_prob(latent) - old_logp).exp()
+    bound = PROTOCOL["clip_ratio"]
+    objective = torch.minimum(ratio*advantage, ratio.clamp(1-bound, 1+bound)*advantage)
+    error = policy.critic(x).squeeze(-1) - returns
+    return -objective.mean() + PROTOCOL["critic_weight"] * error.square().mean()
+
+
 def update(policy, optimizer, batch):
     x, latent, old_logp, advantage, returns = [torch.cat(parts) for parts in zip(*batch)]
     advantage = (advantage - advantage.mean()) / (advantage.std() + 1e-8)
+    if isinstance(optimizer, torch.optim.LBFGS):
+        # Curvature pairs belong to this rollout's objective only.
+        optimizer.state.clear()
+        def closure():
+            optimizer.zero_grad()
+            loss = ppo_loss(policy, x, latent, old_logp, advantage, returns)
+            loss.backward()
+            return loss
+        optimizer.step(closure)
+        return
     for _ in range(PROTOCOL["epochs"]):
         for idx in torch.randperm(len(x)).split(PROTOCOL["batch_size"]):
-            dist = Normal(policy.actor(x[idx]), policy.log_std.exp())
-            # The fixed tanh transform cancels in the ratio of action densities.
-            ratio = (dist.log_prob(latent[idx]) - old_logp[idx]).exp()
-            bound = PROTOCOL["clip_ratio"]
-            objective = torch.minimum(ratio*advantage[idx], ratio.clamp(1-bound, 1+bound)*advantage[idx])
-            error = policy.critic(x[idx]).squeeze(-1) - returns[idx]
-            loss = -objective.mean() + PROTOCOL["critic_weight"] * error.square().mean()
+            loss = ppo_loss(policy, x[idx], latent[idx], old_logp[idx], advantage[idx], returns[idx])
             optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
             optimizer.step()
 
 
-def training_checks(building, kind, seed, episodes, initial_actor=None, resume=None, validation_every=8, actor_factory=None):
+def training_checks(building, kind, seed, episodes, initial_actor=None, resume=None, validation_every=8,
+                    actor_factory=None, optimizer_factory=None):
     """Yield the policy after each validation, at a completed PPO batch boundary."""
     if validation_every % PROTOCOL["rollout_episodes"]:
         raise ValueError("Validate after complete PPO batches")
@@ -127,7 +141,8 @@ def training_checks(building, kind, seed, episodes, initial_actor=None, resume=N
             policy.actor = actor_factory()
     if initial_actor is not None:
         policy.actor.load_state_dict(initial_actor)
-    optimizer = torch.optim.Adam(policy.parameters(), lr=PROTOCOL["lr"])
+    optimizer = (torch.optim.Adam(policy.parameters(), lr=PROTOCOL["lr"]) if optimizer_factory is None
+                 else optimizer_factory(policy))
     start = 0
     if resume is not None:
         policy.load_state_dict(resume["policy"])
