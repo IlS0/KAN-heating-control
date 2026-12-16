@@ -101,5 +101,14 @@
     "episodes": 32,
     "initial": "Validation-selected 256-episode reference pykan and MLP. Compare numeric and converted pykan, and MLP, with original actor/critic/exploration weights, fresh Adam, paired RNG and weather. Select best extra checkpoint at 8,16,24,32 episodes on original validation days.",
     "hypothesis": "Symbolic PPO continuation improves weekly J over the unmodified formula by >=5% in >=6/9 pairs on matrix weeks."
+  },
+  "prune_refine": {
+    "source": "pykan_4-4-1_g5",
+    "selection": "Supplementary analysis specified after validation ranking, before the 256-episode tests. Highest-ranked finalist with a hidden layer.",
+    "grid": 10,
+    "episodes": 32,
+    "calibration": "Original training weather days 8,34,48, on-policy observations without labels.",
+    "comparison": "Intact same PPO actor and matched MLP continued 32 episodes, plus direct symbolic export of both structural variants.",
+    "criterion": "Native prune/refine improves weekly J by >=5% over intact continued KAN in at least 6/9 pairs."
   }
 }

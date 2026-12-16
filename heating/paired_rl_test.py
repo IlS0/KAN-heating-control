@@ -138,23 +138,66 @@ def run_job(job):
     print("tested",name,budget,seed,flush=True)
 
 
+@torch.no_grad()
+def reshape_actor(policy, observations, refined_grid, directory):
+    """Apply upstream prune/refine to the numerical actor before reward-only updates."""
+    directory.mkdir(exist_ok=True)
+    net=policy.actor.net
+    before=[layer.out_dim for layer in net.act_fun]
+    net.ckpt_path=str(directory)
+    net.auto_save=False
+    net.save_act=True
+    net(observations)
+    net=net.prune()
+    net.auto_save=False
+    net.save_act=True
+    net(observations)
+    live=torch.where(net.act_fun[1].mask.any(dim=1))[0].tolist()
+    if len(live)<net.act_fun[1].in_dim and live:
+        original=net(observations).clone()
+        net=net.prune_node(active_neurons_id=[live])
+        net.auto_save=False
+        torch.testing.assert_close(original,net(observations))
+    net.save_act=True
+    net(observations)
+    net=net.refine(refined_grid)
+    net.auto_save=False
+    net.save_act=False
+    net.symbolic_enabled=False
+    for p in net.symbolic_fun.parameters():
+        p.requires_grad_(False)
+    if not net(observations).isfinite().all():
+        raise ValueError("Nonfinite pruned/refined actor")
+    policy.actor.net=net
+    return dict(width_before=before,width_after=[layer.out_dim for layer in net.act_fun],
+                active_edges=[int(layer.mask.count_nonzero()) for layer in net.act_fun])
+
+
 def continue_rl(job):
     folder,mode,seed=job
     cfg=config(folder)
     name="MLP" if mode=="MLP" else cfg["reference"]
+    structural=mode in ("hidden","pruned")
+    if structural:
+        name=cfg["prune_refine"]["source"]
     policy,_=policy_at(folder,name,seed,256)
     if mode=="symbolic":
         convert(policy.actor,cfg["symbolic"])
         for layer in policy.actor.net.symbolic_fun:
             layer.affine.requires_grad_(True)
     # Start all three branches from the same seed-specific weather and exploration streams.
-    rng=np.random.default_rng(10000+seed)
-    initial=dict(episode=0, policy=policy.state_dict(),optimizer=torch.optim.Adam(policy.parameters(),lr=.003).state_dict(),
-                 weather_rng=rng.bit_generator.state,torch_rng=torch.Generator().manual_seed(10000+seed).get_state())
     building=Building()
     hist=[]
     best=None
     try:
+        if mode=="pruned":
+            states=np.concatenate([evaluate(building,d,policy.command)[0] for d in (8,34,48)])
+            shape=reshape_actor(policy,torch.from_numpy(states),cfg["prune_refine"]["grid"],
+                                folder/"checkpoints"/f"prune-{seed}")
+            (folder/f"structural-{seed}.json").write_text(json.dumps(shape))
+        rng=np.random.default_rng(10000+seed)
+        initial=dict(episode=0, policy=policy.state_dict(),optimizer=torch.optim.Adam(policy.parameters(),lr=.003).state_dict(),
+                     weather_rng=rng.bit_generator.state,torch_rng=torch.Generator().manual_seed(10000+seed).get_state())
         def factory():
             return deepcopy(policy.actor)
         # Discard pykan's cached forward tensors before copying a converted network.
@@ -176,8 +219,17 @@ def continue_rl(job):
             detail["episode"]=best["episode"]
             (folder/f"formula-continued-288-{seed}.json").write_text(json.dumps(detail))
         write_csv(folder/f"continued-{mode}-{seed}.csv",hist)
-        write_csv(folder/f"test-continued_{mode}-288-{seed}.csv",
-                  test_weeks(building,cfg,"matrix","continued_"+mode,seed,288,cmd))
+        rows=test_weeks(building,cfg,"matrix","continued_"+mode,seed,288,cmd)
+        if structural:
+            states=np.concatenate([evaluate(building,d,policy.command)[0] for d in [40,310]])
+            with torch.no_grad():
+                target=(1+policy.actor(torch.from_numpy(states)).tanh().numpy())/2
+            convert(policy.actor,cfg["symbolic"])
+            rule,detail=formula_entry(policy.actor,states,target)
+            detail["episode"]=best["episode"]
+            (folder/f"formula-continued_{mode}-288-{seed}.json").write_text(json.dumps(detail))
+            rows+=test_weeks(building,cfg,"matrix","continued_"+mode+"_rule",seed,288,rule)
+        write_csv(folder/f"test-continued_{mode}-288-{seed}.csv",rows)
     finally:
         building.close()
     print("continued",mode,seed,flush=True)
@@ -197,15 +249,16 @@ def main(folder,workers,phase):
     elif phase=="final":
         jobs=[(folder,n,s,256,n!="MLP") for n in ["MLP",*finalists(folder)] for s in seeds]
     else:
-        jobs=[(folder,n,s) for n in ["MLP","numeric","symbolic"] for s in seeds]
+        modes=["hidden","pruned"] if phase=="structure" else ["MLP","numeric","symbolic"]
+        jobs=[(folder,n,s) for n in modes for s in seeds]
     with mp.get_context("fork").Pool(workers,maxtasksperchild=1) as pool:
-        list(pool.imap_unordered(continue_rl if phase=="continue" else run_job,jobs))
+        list(pool.imap_unordered(continue_rl if phase in ("continue","structure") else run_job,jobs))
 
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("folder",type=Path)
-    p.add_argument("phase",choices=["early","screen","final","continue"])
+    p.add_argument("phase",choices=["early","screen","final","continue","structure"])
     p.add_argument("--workers",type=int,default=8)
     args=p.parse_args()
     main(args.folder,args.workers,args.phase)

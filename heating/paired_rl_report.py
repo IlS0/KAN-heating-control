@@ -79,14 +79,15 @@ def curves(folder,cfg,names,limit,filename,cols):
 
 
 def curve_continued(folder,cfg):
-    fig,axes=plt.subplots(1,3,figsize=(12,3.8),sharey=True,layout="constrained")
-    for ax,mode in zip(axes,["numeric","symbolic","MLP"]):
+    fig,axes=plt.subplots(2,3,figsize=(12,6),sharey=True,layout="constrained")
+    for ax,mode in zip(axes.flat,["numeric","symbolic","MLP","hidden","pruned"]):
         for seed in cfg["seeds"]:
             rows=read(folder/f"continued-{mode}-{seed}.csv")
             ax.plot([int(r["episode"]) for r in rows],[float(r["validation_penalty"]) for r in rows],".-",label=str(seed))
         ax.set_title(mode)
         ax.grid(alpha=.22)
-    axes[0].legend()
+    axes.flat[-1].set_visible(False)
+    axes.flat[0].legend()
     fig.supxlabel("Дополнительные эпизоды PPO")
     fig.supylabel("Валидационный J за 48 часов")
     fig.savefig(folder/"continuation.png",dpi=145)
@@ -157,6 +158,20 @@ def report(folder,screen_only):
 
     def vals(g,b,n):
         return entries(records,cfg,g,b,n)
+
+    def mean_j(b,n):
+        return numbers(vals("matrix",b,n),"penalty").mean()
+
+    best64=min(arms,key=lambda n: mean_j(64,n))
+    best256=min(selected,key=lambda n: mean_j(256,n))
+    counts=within(vals("matrix",256,best256),vals("matrix",256,"MLP"),7)
+    sections[1:1]=["## Основной результат",
+                    f"На трёх сравнительных неделях (дни 25, 80, 335) при бюджете 64 эпизода минимальный "
+                    f"средний J среди 12 KAN составил {mean_j(64,best64):.2f} ({best64}), у MLP — "
+                    f"{mean_j(64,'MLP'):.2f}. При бюджете 256 эпизодов минимальный средний J среди трёх "
+                    f"финалистов составил {mean_j(256,best256):.2f} ({best256}), у MLP — {mean_j(256,'MLP'):.2f}. "
+                    f"Эта KAN укладывалась в допуски энергии и комфорта относительно MLP в {counts.sum()}/9 "
+                    "пар при пороге 8/9. Это описательное сравнение на тесте, отдельное от отбора по валидации."]
 
     def table(group,budget,names):
         duration=2 if group=="pilot" else 7
@@ -244,6 +259,22 @@ def report(folder,screen_only):
                "![Кривые дополнительного обучения](continuation.png)"]
     base,ft=[numbers(vals("matrix",b,n),"penalty") for b,n in [(256,ref+"_rule"),(288,"continued_symbolic")]]
     sections.append(f"Дообучение выражения снизило J минимум на 5% в {(ft<=.95*base).sum()}/9 пар при требовании 6/9.")
+    structural=cfg["prune_refine"]["source"]
+    sections+=["## Встроенные prune() и refine() с продолжением PPO",
+               f"Дополнительная проверка для {structural}, выбранной по валидации как лучший финалист со скрытым слоем. "
+               "На исходных тренировочных днях собраны наблюдения без целевых действий. Одна ветвь использует "
+               "штатное отсечение pykan и уточнение сетки до 10 интервалов, вторая сохраняет исходную структуру. "
+               "Обе получили ещё 32 эпизода взаимодействия с симулятором. В качестве контроля приведена MLP "
+               "с тем же дополнительным бюджетом. Формулы извлечены из дообученных акторов.",
+               markdown_table(["Seed","Скрытых узлов до","После","Активные рёбра по слоям"], [
+                   [s,info["width_before"][0],info["width_after"][0],str(info["active_edges"])] for s in seeds
+                   for info in [json.loads((folder/f"structural-{s}.json").read_text())]]),
+               markdown_table(["Контроллер","J","кВт·ч","°C·ч"],[[n,*means(vals("matrix",288,n))]
+                   for n in ["continued_MLP","continued_hidden","continued_pruned",
+                             "continued_hidden_rule","continued_pruned_rule"]])]
+    old,new=[numbers(vals("matrix",288,n),"penalty") for n in ["continued_hidden","continued_pruned"]]
+    sections.append(f"Снижение J минимум на 5% после изменения структуры получено в {(new<=.95*old).sum()}/9 пар "
+                    "при пороге 6/9.")
     sections+=["## Сопоставление отдельных пар на финальном тесте",
                markdown_table(["Seed","День", "J MLP",*[f"J {n}" for n in selected]],
                   [[s,d,*[f"{records['matrix',256,n][s,d]['penalty']:.2f}" for n in ["MLP",*selected]]]
@@ -260,7 +291,7 @@ def report(folder,screen_only):
                "[подготовка данных](../../RESEARCH_NOTES.md) позволяют повторить обучение. "
                "При отсутствии локальных архивных весов 64-эпизодные запуски обучаются с нуля.",
                "```bash\n"+f"study={folder}\n"+'bash heating/run.sh heating.paired_rl "$study"\n'
-               'for phase in early screen final continue; do\n    bash heating/run.sh heating.paired_rl_test "$study" "$phase"\ndone\n'
+               'for phase in early screen final continue structure; do\n    bash heating/run.sh heating.paired_rl_test "$study" "$phase"\ndone\n'
                'bash heating/run.sh heating.paired_rl_report "$study"\n```']
     formulas=["# Выражения управления, извлечённые из RL-акторов pykan",
               "u — команда насосу в [0,1]. x₁=(21−Tкомн)/3, x₂=(Tнар−3)/12, x₃=2uпред−1, "
