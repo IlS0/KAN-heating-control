@@ -1,0 +1,70 @@
+"""Recreate the paper figures from local experiment logs using conda tatneft."""
+import csv
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+from heating.frozen_checks import config, formula_functions
+
+DOCS = Path(__file__).resolve().parent
+EXP = DOCS.parent / "experiments"
+BUDGET = EXP / "16-12-2026-14-40-32-017"
+NORMAL = EXP / "16-12-2026-15-36-09-901"
+COLD = EXP / "16-12-2026-15-36-44-919"
+
+
+def rows(path):
+    with path.open() as stream:
+        return list(csv.DictReader(stream))
+
+
+def training():
+    fig, grid = plt.subplots(2, 2, sharex=True, sharey=True, figsize=(3.47, 2.5), layout="constrained")
+    names = ["MLP", "pykan_4-1_g5", "pykan_4-1_g9", "pykan_4-4-1_g5"]
+    for ax, name, title in zip(grid.flat, names, ["MLP", "4–1, G = 5", "4–1, G = 9", "4–4–1, G = 5"]):
+        for seed, color in zip([11, 23, 47], ["#17679a", "#b65123", "#308261"]):
+            data = rows(BUDGET / f"validation-{name}-{seed}.csv")
+            ax.plot([int(r["episode"]) for r in data], [float(r["validation_penalty"]) for r in data],
+                    color=color, lw=.7, label=str(seed))
+        ax.axvline(256, ls=":", lw=.6, color=".35")
+        ax.set_title(title, fontsize=8, pad=2)
+        ax.set_xticks([0, 500, 1000])
+    grid[0,0].legend(fontsize=5.8, handlelength=1, borderpad=.15, labelspacing=.12)
+    fig.supxlabel("Эпизоды", fontsize=8)
+    fig.supylabel("Валидационный штраф за 48 ч", fontsize=8)
+    fig.savefig(DOCS/"figures/training.pdf")
+    plt.close(fig)
+
+
+def cold_start():
+    cfg = config(NORMAL)
+    rule, peak = formula_functions(NORMAL, cfg)
+    fig, (left, right) = plt.subplots(1, 2, figsize=(7.1, 2.55), layout="constrained")
+    for path, label, color in [(NORMAL, "Обычный старт", "#c5c6cb"), (COLD, "После отключения", "#73a9c5")]:
+        data = [r for day in cfg["days"] for r in rows(path/f"trace-{day}.csv") if r["controller"]=="formula"]
+        left.scatter([float(r["pre_room"]) for r in data], [float(r["command"]) for r in data],
+                     s=2, alpha=.5, color=color, label=label, rasterized=True)
+    t = np.linspace(17, 26, 451)
+    left.plot(t, rule(np.clip((21-t)/3,-1,1), 0, -.5, 1), color="#722e44", lw=1.5, label="При фиксированных входах")
+    left.axvspan(18,21-3*peak,color="#dc973a",alpha=.15)
+    left.set(xlabel="Температура перед командой, °C", ylabel="Команда насосу", ylim=(-.03,1.04))
+    left.set_title("(а) Отклик формулы", fontsize=9)
+    left.legend(fontsize=6, loc="upper right")
+    data = rows(COLD/"trace-347.csv")
+    for key, label, color, ls in [("formula","Формула","#722e44","-"), ("clamped","С фиксацией на пике","#17679a","--"),
+                                   ("PI","Штатный PI","#308261",":")]:
+        part = [r for r in data if r["controller"]==key]
+        right.plot(np.arange(len(part)+1)/4, [float(part[0]["pre_room"]), *[float(r["zone_c"]) for r in part]],
+                   label=label, color=color, ls=ls, lw=1.35)
+    right.axhline(20.5, lw=.7, ls="-.", color=".4")
+    right.set(xlabel="Часы после возврата управления", ylabel="Температура в комнате, °C", xlim=(0,48))
+    right.set_title("(б) Восстановление, день 347", fontsize=9)
+    right.legend(fontsize=6)
+    fig.savefig(DOCS/"figures/cold-start.pdf", dpi=250)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    plt.rcParams.update({"font.size": 7, "pdf.fonttype": 42, "axes.spines.top": False, "axes.spines.right": False})
+    training()
+    cold_start()
