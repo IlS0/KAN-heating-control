@@ -1,0 +1,14 @@
+{
+  "source_arm": "16-12-2026-12-33-28-240",
+  "seeds": [11,23,47],
+  "selection": "Original PPO checkpoints chosen on validation within 256 episodes.",
+  "method": "Apply pykan 0.2.8 auto_symbolic directly to all four trained edges of the single-layer PPO actor. Include the learned external bias and the action transform. No student, action labels, fit or further policy optimization.",
+  "calibration_points_per_edge": 257,
+  "calibration_domain": [-1,1],
+  "candidates": ["x","x^2","x^3","x^4","tanh","sin","abs"],
+  "weight_simple": 0.8,
+  "validation_days": [40,310],
+  "days": [25,80,335],
+  "duration_days": 7,
+  "hypothesis": "Relative to the original PPO policy, the formula uses at most 5% more electricity and adds at most 3.5 degree-hours of discomfort per week in all 9 matched pairs. Previously used benchmark, excluded from extraction."
+}
