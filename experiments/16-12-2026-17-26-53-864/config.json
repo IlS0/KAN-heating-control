@@ -1,0 +1,59 @@
+{
+  "model": "bestest_hydronic_heat_pump",
+  "model_sha256": "674b9500c1c89fdbec64f2c053af8ddcd06afebe63bd7c1b7fc708692a11863e",
+  "policy_source": "16-12-2026-14-40-32-017",
+  "actor": "pykan_4-1_g5",
+  "seed": 47,
+  "episode": 816,
+  "expression": "1/2 - tanh(1.89121610158872*x_2 - 0.78119134917425*x_3 + 0.0245969015142647*x_4 + 1.93068766593933*sin(2.03247976303101*x_1 - 2.1847198009491) + 0.546787660232628)/2",
+  "reference_outage": "16-12-2026-15-36-44-919",
+  "calibration_days": [
+    8,
+    34,
+    62,
+    90,
+    320,
+    335
+  ],
+  "evaluation_days": [
+    1,
+    15,
+    43,
+    107,
+    117,
+    274,
+    303,
+    313,
+    347,
+    360
+  ],
+  "target_temperatures_c": [
+    19.5,
+    18.5,
+    17.5
+  ],
+  "primary_target_c": 18.5,
+  "boost_threshold_c": 20.0,
+  "boost_candidates": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.65,
+    0.8,
+    1.0
+  ],
+  "energy_tolerance_percent": 1.0,
+  "warmup_days": 1,
+  "max_outage_hours": 48,
+  "recovery_window_hours": 48,
+  "recovery_threshold_c": 20.5,
+  "sustained_hours": 2,
+  "calibration": "Use only separate calibration dates and the primary severity. Among strictly positive constant boosts with mean 48 h electricity within 1% of peak hold on reached starts, choose the fastest mean restricted recovery time, breaking ties by smallest absolute mean energy difference then smallest boost. If none qualify select nearest energy then fastest. Freeze one boost for all evaluation severities.",
+  "baseline": "Add b to the original formula whenever room temperature <20 C, saturate at 1. Independent round trigger, single fixed amplitude. Other controls: frozen original formula and its analytic peak hold.",
+  "primary": "Within reached primary evaluation starts, peak hold wins if absolute difference of mean 48h energy <=1% of mean peak-hold energy and peak hold has strictly shorter mean recovery time restricted to 48h. Outside budget report unmatched. If mean times tie report tie. Report mean absolute paired energy difference and per-date energy matches separately.",
+  "secondary": "Repeat fixed controls at both additional thresholds. Summarize target misses separately. No additional overheating or cycling across tested severities requires peak hold to have no higher overheating and no more sampled compressor starts in every reached paired case versus boost; also report versus original. Count off-to-on transitions of native mod.heaPum.com.isOn every 5 min including restart; sub-5-min cycles can be missed. Preserve paired days across severities; no independence or population claim."
+}

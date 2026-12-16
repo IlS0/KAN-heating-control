@@ -34,8 +34,12 @@ def formula_functions(folder, settings):
     detail = json.loads((folder.parent/settings["budget_study"]/name).read_text())
     if detail["episode"] != settings["actor_episode"]:
         raise ValueError("Wrong expression checkpoint")
+    return symbolic_response(detail["expression"])
+
+
+def symbolic_response(expression_text):
     symbols = sp.symbols("x_1:5")
-    expression = sp.sympify(detail["expression"])
+    expression = sp.sympify(expression_text)
     arg, = expression.atoms(sp.tanh)
     slope = sp.diff(arg.args[0], symbols[0])
     peak_x = float(sp.nsolve(slope, (0, 1), solver="bisect"))
