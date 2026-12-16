@@ -71,6 +71,21 @@ def response_plot(arm_dir, fits):
     plt.close(fig)
 
 
+def hinge_expression(node):
+    """Convert each reduced edge on [-1, 1] to an affine term plus slope changes."""
+    bias = node["bias"]
+    terms = []
+    for i, points in node["edges"].items():
+        grid, values = np.asarray(points).T
+        slopes = np.diff(values) / np.diff(grid)
+        bias += values[0] - slopes[0] * grid[0]
+        terms.append((slopes[0], f"x{i}"))
+        for knot, delta in zip(grid[1:-1], np.diff(slopes)):
+            terms.append((delta, f"max(0, x{i} − ({knot:g}))"))
+    return f"{bias:.8g}" + "".join(f" {'+' if c >= 0 else '−'} {abs(c):.8g}·{term}"
+                                  for c, term in terms if c != 0)
+
+
 def rules_file(arm_dir, seeds):
     sections = ["# Правила управления тепловым насосом",
                 "Входы ограничены диапазоном [−1, 1]. "
@@ -91,6 +106,10 @@ def rules_file(arm_dir, seeds):
             layers = fit[key]
             edges, knots = complexity(layers)
             sections.append(f"### {label} · рёбер {edges}, узлов интерполяции {knots}")
+            if key == "rule" and len(layers) == 1:
+                sections.append("Прямая запись для четырёх нормализованных входов\n\n"
+                                + "```text\nz = " + hinge_expression(layers[0][0])
+                                + "\nu = (1 + tanh(z))/2\n```")
             for layer, nodes in enumerate(layers, 1):
                 for j, node in enumerate(nodes, 1):
                     lines = [f"слой {layer}, узел {j}, b = {node['bias']:.10g}"]
@@ -242,9 +261,13 @@ def report(folder):
                     "Из вариантов с RMSE ≤ 0,025 и максимальной ошибкой ≤ 0,1 на валидационных состояниях взят вариант "
                     "с наименьшим числом точек. Недельные результаты выше измерены при управлении самим правилом.",
                     markdown_table(["KAN", "Seed", "Точек до", "Точек после", "RMSE команды", "Макс. ошибка"], formula_rows),
-                    "## Парные результаты", "Для каждой пары приведены недельные J исходной KAN и двух отобранных альтернатив.",
-                    markdown_table(["Seed", "День", *[title(n) for n in selected]], [
-                        [s, d, *[f"{records[n,s,d]['penalty']:.2f}" for n in selected]] for s,d in keys]),
+                    "## Парные результаты", "Для каждой пары приведены недельные J и изменения расхода электричества "
+                    "относительно исходной KAN.",
+                    markdown_table(["Seed", "День", *[f"J {title(n)}" for n in selected],
+                                    *[f"Δ энергии {title(n)}, %" for n in selected[1:]]], [
+                        [s, d, *[f"{records[n,s,d]['penalty']:.2f}" for n in selected],
+                         *[f"{100*(records[n,s,d]['energy_kwh']/records[REFERENCE,s,d]['energy_kwh']-1):+.2f}"
+                           for n in selected[1:]]] for s, d in keys]),
                     "## Воспроизведение", "Из корня репозитория в conda tatneft с PyTorch, NumPy, Matplotlib, "
                     "FMPy и FMU BOPTEST. Хеш FMU и параметры PPO указаны в [конфигурации исходного обучения]"
                     f"(../{study['source']}/config.json). Для чистого запуска сначала воспроизведите сохранённые "
