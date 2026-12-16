@@ -14,6 +14,9 @@ COLORS = ("#2363a3", "#bf572d", "#247746")
 
 
 def title(name):
+    if name.startswith(("pykan_", "efficient-kan_")):
+        library, shape, grid = name.split("_")
+        return f"{library}\n{shape.replace('-', '–')} · {grid}"
     if "_k" not in name:
         return name
     shape, knots = name.split("_k")

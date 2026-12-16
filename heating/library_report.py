@@ -4,7 +4,6 @@ import csv
 import json
 from pathlib import Path
 
-from matplotlib import pyplot as plt
 import numpy as np
 
 from .architecture_report import curves, markdown_table, test_plot
@@ -119,8 +118,12 @@ def report(folder, screen_only):
                      f"Снижение J минимум на 10% при росте энергии до 5% получено в {win.sum()}/9 пар при пороге 6/9. "
                      f"Полиномиальное правило уложилось в допуски энергии и комфорта в {fidelity.sum()}/9 пар "
                      f"при пороге 9/9. [Правила для каждого сида](../{arm.name}/formulas.md)."]
-    sections += ["## Разброс по сидам и неделям", markdown_table(["Seed", "День", "J прежней KAN", *winners], [
-        [s,d, *[f"{metrics[n,s,d]['penalty']:.2f}" for n in [BASELINE]+winners]] for s,d in keys]),
+    sections += ["## Разброс по сидам и неделям", markdown_table(
+        ["Seed", "День", "J прежней KAN", *[f"J {n}" for n in winners],
+         *[f"Δ энергии к прежней KAN (%), {n}" for n in winners]], [
+        [s, d, *[f"{metrics[n,s,d]['penalty']:.2f}" for n in [BASELINE]+winners],
+         *[f"{100*(metrics[n,s,d]['energy_kwh']/metrics[BASELINE,s,d]['energy_kwh']-1):+.2f}" for n in winners]]
+        for s, d in keys]),
         "Девять измерений объединяют три сида и три недели одного здания. Итог относится к отобранным "
         "архитектурам, указанной инициализации и PPO с фиксированным бюджетом.",
         "## Воспроизведение",
@@ -131,6 +134,16 @@ def report(folder, screen_only):
         "Для хранения зависимостей внутри проекта запускатель включает data/runtime/packages в PYTHONPATH. "
         "Подготовка BOPTEST описана в [рабочих заметках](../../RESEARCH_NOTES.md). "
         f"Для исторических контроллеров требуется weekly.csv [предыдущей серии](../{study['comparison']}/summary.md).",
+        "В использованном окружении pykan уже установлен. Официальный архив efficient-kan импортирован "
+        "без изменения исходных файлов. Команды для подготовки этой зависимости из корня проекта",
+        "```bash\nrev=7b6ce1c87f18c8bc90c208f6b494042344216b11\n"
+        "mkdir -p data/runtime/packages/efficient_kan\n"
+        'curl -fL "https://codeload.github.com/Blealtan/efficient-kan/zip/$rev" -o data/runtime/efficient-kan.zip\n'
+        "echo '4ff81798fe375b18285c9ab6b5125700621c52a703536a4a7113cbbc7c6dec0f  data/runtime/efficient-kan.zip' | sha256sum --check\n"
+        "for file in __init__.py kan.py; do\n"
+        '    unzip -p data/runtime/efficient-kan.zip "*/src/efficient_kan/$file" > "data/runtime/packages/efficient_kan/$file"\n'
+        "done\nunzip -p data/runtime/efficient-kan.zip '*/LICENSE' > data/runtime/packages/efficient_kan/LICENSE\n```",
+        "Обучение, тестирование и генерация отчёта",
         "```bash\n"+ "\n".join(f"bash heating/run.sh heating.{m} {folder}" for m in
                                    ["architecture_study","library_test","library_report"])+"\n```"]
     for score, count, name, scores in rank:
