@@ -54,7 +54,7 @@ def formula_entry(actor,states,original):
                         action_rmse=float(np.sqrt(np.mean(err**2))),action_max=float(np.abs(err).max()))
 
 
-def test_weeks(building,cfg,group,label,seed,budget,command):
+def test_weeks(building,cfg,group,label,seed,budget,command,trace_dir=None):
     if group=="plant":
         days,duration=[12],2
     else:
@@ -63,6 +63,8 @@ def test_weeks(building,cfg,group,label,seed,budget,command):
     rows=[]
     for day in days:
         trace,m=episode(building,day,duration,command)
+        if trace_dir is not None:
+            write_csv(trace_dir/f"trace-{label}-{seed}-{day}.csv",trace)
         expected=np.arange(day*DAY+STEP,(day+duration)*DAY+STEP,STEP)
         np.testing.assert_array_equal(expected,[r["time_s"] for r in trace])
         if not np.isfinite(list(m.values())).all():
@@ -126,7 +128,10 @@ def run_job(job):
                 if group=="weekly" and not name.endswith("_LBFGS"):
                     controls.append((name+"_fixed_room",partial(fixed_room,policy)))
                 for label,cmd in controls:
-                    rows.extend(test_weeks(building,cfg,group,label,seed,budget,cmd))
+                    keep_trace = (group=="matrix" and budget==256 and seed==11 and
+                                  name in (cfg["reference"],"MLP"))
+                    rows.extend(test_weeks(building,cfg,group,label,seed,budget,cmd,
+                                           trace_dir=folder if keep_trace else None))
     finally:
         building.close()
     write_csv(folder/f"test-{name}-{budget}-{seed}.csv",rows)

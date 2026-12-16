@@ -48,6 +48,8 @@ def train(job):
     directory,path = files(folder,name,seed)
     path.parent.mkdir(exist_ok=True)
     state = load(path) if path.exists() else None
+    if state is not None and state["config"] != (arm or name):
+        raise ValueError(f"Checkpoint configuration differs for {path}")
     if state is None and arm and "reuse64" in arm and not use_lbfgs:
         original = folder.parent/arm["reuse64"]/"checkpoints"/f"resume-KAN-{seed}.pt"
         if original.exists():
