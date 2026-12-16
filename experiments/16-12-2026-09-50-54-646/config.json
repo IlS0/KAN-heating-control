@@ -1,0 +1,12 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "architecture": "MLP",
+  "seeds": [11, 23, 47],
+  "episode_budget": 256,
+  "reference_budget": 32,
+  "validation_every": 8,
+  "test_start_days": [68, 138, 324],
+  "test_duration_days": 7,
+  "question": "How do the observed validation penalties evolve after the pilot budget? Do validation-selected checkpoints at the longer budget reduce the weekly penalty on unseen weather?",
+  "selection": "Minimum mean validation penalty within each budget, earliest checkpoint on ties. Compare paired energy, discomfort and penalty, with no plateau criterion."
+}
