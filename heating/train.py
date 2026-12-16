@@ -115,30 +115,45 @@ def update(policy, optimizer, batch):
             optimizer.step()
 
 
-def train(building, folder, kind, seed, initial_actor=None):
+def training_checks(building, kind, seed, episodes, initial_actor=None, resume=None, validation_every=8):
+    """Yield the policy after each validation, at a completed PPO batch boundary."""
+    if validation_every % PROTOCOL["rollout_episodes"]:
+        raise ValueError("Validate after complete PPO batches")
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     policy = Policy(kind)
     if initial_actor is not None:
         policy.actor.load_state_dict(initial_actor)
     optimizer = torch.optim.Adam(policy.parameters(), lr=PROTOCOL["lr"])
-    checkpoint = folder / "checkpoints" / f"{kind}-{seed}.pt"
-    history = []
-    best = float("inf")
+    start = 0
+    if resume is not None:
+        policy.load_state_dict(resume["policy"])
+        optimizer.load_state_dict(resume["optimizer"])
+        rng.bit_generator.state = resume["weather_rng"]
+        torch.set_rng_state(resume["torch_rng"])
+        start = resume["episode"]
     batch = []
-    for episode in range(1, PROTOCOL["episodes"]+1):
+    for episode in range(start+1, episodes+1):
         day = int(rng.choice(PROTOCOL["train_days"]))
         batch.append(rollout(building, policy, day))
         if len(batch) == PROTOCOL["rollout_episodes"]:
             update(policy, optimizer, batch)
             batch.clear()
-        if episode % 8 == 0:
+        if episode % validation_every == 0:
             metrics = [evaluate(building, day, policy.command)[1] for day in PROTOCOL["validation_days"]]
             score = float(np.mean([penalty(m) for m in metrics]))
-            history.append(dict(episode=episode, validation_penalty=score))
-            if score < best:
-                best = score
-                torch.save(policy.state_dict(), checkpoint)
+            yield dict(episode=episode, validation_penalty=score), policy, optimizer, rng
+
+
+def train(building, folder, kind, seed, initial_actor=None):
+    checkpoint = folder / "checkpoints" / f"{kind}-{seed}.pt"
+    history = []
+    best = float("inf")
+    for row, policy, _, _ in training_checks(building, kind, seed, PROTOCOL["episodes"], initial_actor):
+        history.append(row)
+        if row["validation_penalty"] < best:
+            best = row["validation_penalty"]
+            torch.save(policy.state_dict(), checkpoint)
     write_csv(folder / f"validation-{kind}-{seed}.csv", history)
     print(kind, seed, "best validation penalty", round(best, 2), flush=True)
 

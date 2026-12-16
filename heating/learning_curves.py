@@ -19,7 +19,8 @@ def plot(folder):
     if not histories:
         return
     with (folder / "config.json").open() as stream:
-        pretrained = "imitation" in json.load(stream)
+        config = json.load(stream)
+    pretrained = "imitation" in config
     fig, axes = plt.subplots(1, len(histories), sharey=True, squeeze=False,
                              figsize=(5 * len(histories), 4), layout="constrained")
     for ax, (actor, runs) in zip(axes.flat, histories.items()):
@@ -31,7 +32,13 @@ def plot(folder):
             best = min(points, key=lambda point: point[1])
             ax.scatter(*best, s=90, facecolors="none", edgecolors=line.get_color())
         ax.set(title=f"{actor}-PPO" + (" после имитации PI" if pretrained else " с нуля"),
-               xlabel="Эпизоды обучения", xticks=sorted(ticks))
+               xlabel="Эпизоды обучения")
+        if len(ticks) <= 10:
+            ax.set_xticks(sorted(ticks))
+        else:
+            ax.locator_params(axis="x", nbins=8, integer=True)
+        if "reference_budget" in config:
+            ax.axvline(config["reference_budget"], ls="--", color="0.5", lw=1, label="Бюджет пилота")
         ax.grid(alpha=0.25)
         ax.legend()
     axes[0, 0].set_ylabel("Средний штраф J на валидации")
