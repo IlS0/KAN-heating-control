@@ -54,7 +54,7 @@ def markdown_table(headers, rows):
     return "\n".join("| " + " | ".join(map(str, r)) + " |" for r in [headers, ["---"]*len(headers), *rows])
 
 
-def response_plot(arm_dir, fits):
+def response_plot(arm_dir, fits, exact_fn=commands, compact_fn=commands):
     fig, grid = plt.subplots(2, 2, figsize=(8.6, 6), sharey=True, layout="constrained")
     slices = [(np.linspace(18, 24), "Температура комнаты, °C"),
               (np.linspace(-9, 15), "Температура снаружи, °C"),
@@ -64,8 +64,8 @@ def response_plot(arm_dir, fits):
         states = np.tile([0., 0., -.5, 1.], (len(physical), 1))
         states[:, i] = np.linspace(1, -1, len(physical)) if i == 0 else np.linspace(-1, 1, len(physical))
         for color, (seed, fit) in zip(COLORS, fits.items()):
-            axis.plot(physical, commands(fit["exact"], states), color=color, label=f"seed {seed}")
-            axis.plot(physical, commands(fit["rule"], states), "--", color=color, lw=1.2)
+            axis.plot(physical, exact_fn(fit["exact"], states), color=color, label=f"seed {seed}")
+            axis.plot(physical, compact_fn(fit["rule"], states), "--", color=color, lw=1.2)
         axis.set(xlabel=label, ylim=(-.015, 1.015))
         axis.grid(alpha=.22)
     grid[0, 0].legend(fontsize=8)

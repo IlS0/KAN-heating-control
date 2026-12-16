@@ -6,8 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .architecture_report import curves, markdown_table, test_plot
+from .architecture_report import curves, markdown_table, response_plot, test_plot
 from .architecture_study import archive, config, finalists, load, ranking
+from .library_rules import exact_command, poly_command
 
 BASELINE = "4-1_k3"
 
@@ -29,9 +30,14 @@ def formulas(arm_dir, seeds):
                 "кубический B-сплайн с опорой от узла m до m+4 приведённой расширенной сетки. "
                 "На выходе сети к сумме прибавляется b. Это выражение проверено отдельно реализацией SciPy. "
                 "Сокращённая формула напрямую аппроксимирует z полиномом нормализованных наблюдений."]
+    fits = {}
+    examples = []
     for seed in seeds:
         fit = json.loads((arm_dir / f"rules-{seed}.json").read_text())
         rule, exact = fit["compact"], fit["exact"]
+        fits[seed] = dict(exact=exact, rule=rule)
+        states = np.array([[x, 0., -.5, 1.] for x in [2/3, 0., -2/3]])
+        examples.append([seed, *[f"{100*u:.1f}%" for u in exact_command(exact, states)]])
         sections += [f"## Seed {seed}", f"Упрощённое выражение степени {rule['degree']}. Валидационные RMSE "
                      f"{rule['rmse']:.5f} и максимальная ошибка {rule['maximum']:.5f} в долях команды. "
                      f"Допуски по команде {'выполнены' if rule['feasible'] else 'превышены'}.",
@@ -46,6 +52,14 @@ def formulas(arm_dir, seeds):
                 for j, (a, coeff) in enumerate(zip(base, coefficients), 1):
                     rows.append([i, j, f"{a:.10g}", ", ".join(f"{c:.10g}" for c in coeff)])
             sections.append(markdown_table(["Вход", "Выход", "a", "c₀, c₁, …"], rows))
+    response_plot(arm_dir, fits, exact_command, poly_command)
+    sections += ["## Отклик управления",
+                 "Три комнатные температуры при фиксированных условиях. Наружная температура 3 °C, нижняя уставка 21 °C, "
+                 "предыдущая команда 25%. В таблице приведена команда исходной библиотечной KAN.",
+                 markdown_table(["Seed", "В комнате 19 °C", "В комнате 21 °C", "В комнате 23 °C"], examples),
+                 "На рисунке поочерёдно изменён один из четырёх входов. Сплошная линия показывает исходную "
+                 "политику, пунктирная — полином. Эти сечения включают также возможные входы вне траекторий обучения.",
+                 "![Реакция команды насоса на наблюдения](responses.png)"]
     (arm_dir / "formulas.md").write_text("\n\n".join(sections)+"\n")
 
 
@@ -114,10 +128,15 @@ def report(folder, screen_only):
                     (values(rule,"discomfort_kh") <= values(name,"discomfort_kh") + 3.5))
         arm = folder.parent / study["variants"][name]
         formulas(arm, seeds)
+        exploratory = [s for s in seeds
+                       if not json.loads((arm/f"rules-{s}.json").read_text())["compact"]["feasible"]]
         sections += [f"**{name}.** Средний J изменился на {change:+.1f}% относительно прежней KAN 4–1 с тремя точками. "
                      f"Снижение J минимум на 10% при росте энергии до 5% получено в {win.sum()}/9 пар при пороге 6/9. "
                      f"Полиномиальное правило уложилось в допуски энергии и комфорта в {fidelity.sum()}/9 пар "
-                     f"при пороге 9/9. [Правила для каждого сида](../{arm.name}/formulas.md)."]
+                     f"при пороге 9/9. На валидации допуски по команде выполнены для {len(seeds)-len(exploratory)}/"
+                     f"{len(seeds)} сидов. " + (f"Для сидов {', '.join(map(str,exploratory))} недельная оценка полинома "
+                     "носит исследовательский характер. " if exploratory else "") +
+                     f"[Правила для каждого сида](../{arm.name}/formulas.md)."]
     sections += ["## Разброс по сидам и неделям", markdown_table(
         ["Seed", "День", "J прежней KAN", *[f"J {n}" for n in winners],
          *[f"Δ энергии к прежней KAN (%), {n}" for n in winners]], [
