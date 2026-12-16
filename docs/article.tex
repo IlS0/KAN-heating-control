@@ -1,7 +1,10 @@
 % Build from docs/: latexmk -xelatex article.tex
 \documentclass[conference,letterpaper]{IEEEtran}
 \usepackage{fontspec}
-\setmainfont[SmallCapsFont={Linux Libertine O},SmallCapsFeatures={Letters=SmallCaps}]{Liberation Serif}
+\setmainfont{NimbusRoman}[
+  Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic,
+  SmallCapsFont=XITS-Regular, SmallCapsFeatures={Letters=SmallCaps}]
 \setsansfont{Liberation Sans}
 \setmonofont[Scale=MatchLowercase]{Liberation Mono}
 \usepackage[english,russian]{babel}
