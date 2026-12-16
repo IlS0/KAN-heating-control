@@ -25,7 +25,7 @@ Novosibirsk, Russia\\i.solopov@g.nsu.ru}}
 \maketitle
 
 \begin{abstract}
-An agent with a Kolmogorov--Arnold network (KAN) policy learned to control a heat pump using rewards from a single-zone building simulator. An explicit formula extracted from the trained network computes a heat pump command every 15~min from four observations. In eight of ten held-out four-day periods, the formula met the specified tolerances for electricity use and thermal discomfort relative to the original network. The built-in controller achieved the lowest mean penalty. Analysis of the formula revealed that, with the other inputs held fixed, the heating command decreases as the room cools from 20.09 to 18~°C. The room never entered this range during normal starts. In eight cold-start tests following a heating outage, modifying this part of the formula reduced mean recovery time from 11.53 to 6.41~h and increased electricity use by an average of 0.76~kWh over two days.
+A reinforcement learning agent with a Kolmogorov--Arnold network (KAN) policy learned to control a heat pump in a single-zone building simulation. An explicit formula extracted from the network met prespecified electricity and discomfort tolerances in eight of ten held-out four-day periods. The built-in proportional--integral controller achieved the lowest mean penalty. At fixed outdoor temperature, previous modulation, and comfort limit, the source network and the formula both requested less heat as the room cooled below their respective command maxima. At 18~°C, the network requested 48.5\% of full modulation and the formula requested 20.8\%. In eight outages that cooled the room to 18.5~°C, holding the formula's temperature contribution at its peak reduced mean recovery time from 11.53 to 6.41~h. A separately calibrated rule that requested full heating below 20~°C recovered in 5.69~h, using 0.22\% more electricity than peak hold over 48~h. The expression identified a weakness shared with its source network. The simple boost gave the faster mean recovery of the two edits at all three outage severities.
 \end{abstract}
 
 \begin{IEEEkeywords}\raggedright
@@ -37,12 +37,12 @@ A heated floor continues to release stored heat after the heat pump reduces its 
 
 In reinforcement learning, a policy is a rule for choosing an action from observations. A formula can approximate a neural network policy. If the formula sends a different command to the heat pump, the resulting change in room temperature can affect later commands. This feedback motivates two separate tests. One measures how closely the formula reproduces the network's commands on recorded inputs. The other evaluates the formula when it controls the building in closed loop.
 
-This study addresses two questions. How do electricity use and thermal comfort change when an explicit formula takes over from a trained Kolmogorov--Arnold network (KAN)? Can the formula predict how the controller will respond if the room becomes unusually cold? The first question is tested on held-out weather periods. A heating outage provides a test of the predicted response to cooling.
+This study asks whether a formula can replace a trained Kolmogorov--Arnold network (KAN) within prespecified limits on electricity use and thermal discomfort, and whether it can explain a control decision in an unusual operating regime. Held-out weather periods test replacement. Heating outages test a prediction derived from the formula, its agreement with the source KAN on cold inputs, and two ways of restoring heating after the outage.
 
 \section{Related Work}
 Boutahri and Tilioua applied reinforcement learning to residential heating control and tested controllers in BOPTEST~\cite{boutahri2025}. Electricity use and deviations from the comfort band are distinct outcomes in such comparisons. A controller can incur a lower overall penalty while using more electricity if it keeps the room temperature closer to the comfort band.
 
-Kim et al.\ searched for a symbolic control policy using a model of building dynamics learned from data, then tested the policy in a physics-based simulator~\cite{kim2023}. In the present study, the agent learns directly in the building simulator. An expression is then extracted from the trained policy. In a KAN, each edge between nodes has a learnable univariate function~\cite{liu2024}. In a network without hidden layers, the contribution of each input to the network output can be examined separately.
+Kim et al.\ searched for a symbolic building controller in a model of building dynamics learned from data, then tested the policy in a physics-based simulator~\cite{kim2023}. S-REINFORCE incorporates symbolic regression into policy-gradient learning~\cite{dutta2023}. A closer precedent for the present method is the load-balancing study by Singh et al., who trained a single-layer KAN actor with Proximal Policy Optimization (PPO) and extracted symbolic policies from its learned edge functions~\cite{singh2025}. A KAN assigns a learnable univariate function to each edge~\cite{liu2024}. Here we examine what the extracted formula preserves during heating control. We measure closed-loop replacement failures, trace a cold-temperature response back to its source network, and test a targeted edit against a simple boost at comparable electricity use.
 
 \section{Heating Control and Policy Learning}
 \begin{figure*}[t]
@@ -53,7 +53,7 @@ Kim et al.\ searched for a symbolic control policy using a model of building dyn
 \subsection{Building, Observations and Reward}
 The BOPTEST \code{bestest\_\allowbreak hydronic\_\allowbreak heat\_\allowbreak pump} test case represents a single residential thermal zone in Brussels with hydronic floor heating and an air-source heat pump~\cite{boptestcase}. Every 15~min the controller sent a modulation command $u_t\in[0,1]$ to the model through the Functional Mock-up Interface (FMI~2.0). A command of 0 requests no heating and a command of 1 requests maximum heating. Electricity use was calculated from the combined power draw of the heat pump, fan, and circulation pump at 5-min intervals.
 
-The controller observed the room air temperature $T_r$, outdoor air temperature $T_o$, modulation $m_{t-1}$ reported by the model's control block at the previous step, and current lower comfort limit $L_t$. The normalized input vector was
+The controller observed the room air temperature $T_r$, outdoor air temperature $T_o$, modulation $m_{t-1}$ reported by the model's control block at the previous step, and current lower comfort limit $L_t$. The external request $u_t$ and the reported modulation $m_t$ coincide in the recorded external-control traces. During PI warm-up and PI evaluation the override is disabled and the model supplies $m_t$ internally. During a forced outage the override requests zero. The first command after restart uses the last reported modulation. The normalized input vector was
 \begin{equation}
  x=\clip_{[-1,1]}\!\left(\frac{21-T_r}{3},\
  \frac{T_o-3}{12},\ 2m_{t-1}-1,\ \frac{L_t-18}{3}\right).
@@ -70,7 +70,7 @@ A lower $J$ indicates better control for the chosen weights. At each step, the r
 
 \subsection{Policy Optimization}
 The network that generates the command is the actor. The critic estimates the expected discounted sum of future rewards and is used only during training.
-Both actors in Fig.~\ref{fig:actors} were trained with Proximal Policy Optimization (PPO)~\cite{schulman2017} using rewards from their own interactions with the simulator. During training, the actor produced the mean $\mu(x)$ of a normal distribution with a learned standard deviation. A latent action $z_t$ was sampled from this distribution and the command sent to the heat pump was $u_t=(1+\tanh z_t)/2$. Evaluation used $z_t=\mu(x)$.
+Both actors in Fig.~\ref{fig:actors} were trained with PPO~\cite{schulman2017} using rewards from their own interactions with the simulator. During training, the actor produced the mean $\mu(x)$ of a normal distribution with a learned standard deviation. A latent action $z_t$ was sampled from this distribution and the command sent to the heat pump was $u_t=(1+\tanh z_t)/2$. Evaluation used $z_t=\mu(x)$.
 
 The multilayer perceptron (MLP) had four inputs, four hidden units with hyperbolic tangent activations, and one output, denoted $4$--$4$--$1$. The KAN actors used \code{pykan}~0.2.8~\cite{pykan}. Each edge function combined a SiLU base function with a cubic B-spline on a fixed grid of $G$ intervals. All agents used a $4$--$32$--$1$ MLP critic. A training episode covered 48~h of building operation, or 192 decisions. After every two episodes, Adam made five passes through the collected data in minibatches of 96 observations. The learning rate was 0.003, the discount factor was 0.99, the generalized advantage estimation parameter was 0.95, and the PPO probability ratio clipping parameter was 0.2.
 
@@ -80,13 +80,15 @@ After training, the \code{pykan} routine \code{auto\_symbolic} approximated each
 \section{Experimental Protocol}
 Each architecture was trained with three random seeds (11, 23, and 47). Episodes started on one of ten fixed days of the weather year. Every eight episodes, the policy was evaluated over two 48-h periods starting on days 40 and 310. For each run, the checkpoint with the lowest mean penalty $J$ over these two periods was retained. For each KAN, a formula was extracted from the selected checkpoint.
 
-The initial comparison covered four KAN topologies with $G\in\{3,5,9\}$ after 64 episodes. Training continued to 256 and then to 1000 episodes for the reference $4$--$1$ KAN with $G=5$, the two other KANs with the lowest validation penalties, and the MLP. Each continuation retained the network weights, Adam state, and random generator states. To assess the effect of training duration, the weights at episodes 256 and 1000 were compared directly. Three weeks starting on days 25, 80, and 335 were used to compare architectures and select a symbolic policy. Evaluating each of the three runs on all three weeks gave nine comparisons per architecture.
+The initial comparison covered four KAN topologies with $G\in\{3,5,9\}$ after 64 episodes. Training continued to 256 and then to 1000 episodes for the reference $4$--$1$ KAN with $G=5$, the two other KANs with the lowest validation penalties, and the MLP. Each continuation retained the network weights, Adam state, and random generator states. To assess the effect of training duration, the weights at episodes 256 and 1000 were compared directly. The model-selection weeks started on days 25, 80, and 335. They were used to compare architectures and select a symbolic policy. Evaluating each of the three runs on all three weeks gave nine comparisons per architecture.
 
 Four controllers were selected before the final tests. For the $4$--$1$ KAN with $G=5$, the formula and its source network came from seed 47, episode 816. Of the three formulas for this architecture, it had the lowest root mean square error (RMSE 0.043) in the command on validation states visited by its source network. For the MLP, the checkpoint with the lowest validation penalty across all three runs came from seed 23, episode 312. The fourth controller was the built-in PI controller.
 
-The final evaluation covered ten four-day periods in the same weather year (start days in Table~\ref{tab:days}). Neither these periods nor their one-day warm-ups overlapped with training, validation, or earlier test periods. All controllers faced the same initial conditions and weather. For every period, the replacement criterion required the formula to use at most 105\% of the electricity used by the source KAN and to incur at most 0.5~°C·h of additional discomfort per day (2~°C·h over four days). The same daily allowances were used for the weekly architecture comparisons.
+The final evaluation covered ten four-day periods in the same weather year (start days in Table~\ref{tab:days}). Neither these periods nor their one-day warm-ups overlapped with training, validation, or earlier test periods. All controllers faced the same initial conditions and weather. For every period, the replacement criterion required the formula to use at most 105\% of the electricity used by the source KAN and to incur at most 0.5~°C·h of additional discomfort per day (2~°C·h over four days). These one-sided engineering allowances keep an improvement in one outcome from masking deterioration in the other. Their numerical values were chosen for this benchmark without calibration to occupant preferences or measurement uncertainty. The same daily allowances were used for the weekly architecture comparisons.
 
 A second series of tests used the same ten start days. After warm-up, heating was disabled until the first reading of $T_r\leq18.5\degC$ or until 48~h had elapsed, whichever came first. The controller then resumed operation for 48~h. Recovery time was measured from the return of control to the end of the first two-hour interval in which every 15-min temperature reading was at least $20.5\degC$.
+
+A follow-up experiment compared peak hold with a constant boost. Peak hold substituted $\max(T_r,T_r^*)$ for $T_r$ in the formula, where $T_r^*$ denotes the room temperature at which the command peaks. The competing rule added $b$ below $20\degC$ and clipped the command at one. On six separate calibration dates, five outages reached the primary target of $18.5\degC$. Of ten positive boosts from 0.05 to 1, the fastest whose mean 48-h electricity use was within 1\% of peak hold was $b=1$. The resulting rule requests full heating below $20\degC$ and uses the original formula elsewhere. This one setting was frozen for all ten evaluation dates and all three cooling targets (19.5, 18.5, and 17.5~°C). Compressor starts were counted from off-to-on transitions of the model's compressor-state signal sampled every five minutes, including the first restart.
 
 \section{Results}
 \subsection{Training and Architecture Selection}
@@ -125,14 +127,14 @@ The coefficients in~\eqref{eq:formula} are rounded for display. The simulator us
 
 \begin{figure*}[t]
 \centering\includegraphics[width=.96\textwidth]{figures/cold-start.pdf}
-\caption{Testing the response predicted by the formula. In (a), points are commands issued at observed states. The curve shows how the command varies with room temperature when the other inputs are held fixed. Shading marks the range in which the command decreases as the room cools. Panel (b) shows room temperature after the same heating outage on day 347. The horizontal line marks the recovery threshold of 20.5~°C.}
+\caption{Temperature response and recovery. (a) Room-temperature edge contributions before the output transformation, centered at $21\degC$. (b) Commands from both controllers as room temperature varies with $T_o=3\degC$, $m_{t-1}=0.25$, and $L_t=21\degC$. Points show the formula's commands on its own trajectories. Shading in (a) and (b) marks the formula's reversal range. (c) Room temperature after the same outage on day 347. The horizontal line marks the $20.5\degC$ recovery threshold.}
 \label{fig:cold}
 \end{figure*}
 
 \subsection{Performance on Unseen Weather Periods}
 Across the ten held-out periods, the formula's mean penalty was 9.2\% lower than the MLP's (Table~\ref{tab:holdout}). Over four days, the formula used an additional 14.17~kWh on average, while reducing mean discomfort from 8.41 to 1.93~°C·h. The formula had the lower penalty in five periods and the MLP in the other five. The largest advantage over the MLP occurred in the period starting on day 274 (Table~\ref{tab:days}).
 
-The built-in PI controller achieved a lower penalty than the formula in all ten periods. The formula met both tolerances relative to the source KAN in eight of ten periods. Electricity use exceeded the tolerance in the periods starting on days 107 and 274. Discomfort remained within tolerance in every period. The formula therefore fell short of the prespecified replacement criterion.
+PI beat the formula on penalty on all ten dates and ranked first among the four controllers on eight. MLP ranked first on days 347 and 360. The formula met both replacement tolerances on eight dates, falling short of the required ten. Only electricity use exceeded its allowance, on days 107 and 274. Rescoring the same trajectories with electricity allowances of 2\%, 10\%, and 11\% gave 6, 9, and 10 passes, respectively. Keeping the original 5\% allowance and tightening the discomfort allowance to zero still gave eight passes.
 \begin{table}[tb]
 \caption{Mean 96-h results for ten held-out periods in the same weather year}
 \label{tab:holdout}\centering
@@ -149,13 +151,26 @@ Built-in PI & 152.68 & 141.45 & 2.22\\
 \end{table}
 
 \subsection{Cold-Start Diagnosis and Intervention}
-In~\eqref{eq:formula}, room temperature enters only through the argument of the sine. With the other inputs held fixed, the command reaches its maximum when this argument equals $-\pi/2$. By~\eqref{eq:state}, the corresponding room temperature is $T_r^*\simeq20.094\degC$. As the room cools further to $18\degC$, the command decreases. For example, with $T_o=3\degC$, $m_{t-1}=0.25$, and $L_t=21\degC$, the command is 0.874 at the peak, 0.716 at $19\degC$, and 0.208 at $18\degC$. Below $18\degC$, the first input remains clipped at one.
+In~\eqref{eq:formula}, the command reaches its maximum with respect to room temperature when the sine argument equals $-\pi/2$. By~\eqref{eq:state}, this occurs at $T_r^*\simeq20.094\degC$. The source network also has a maximum, at approximately $20.392\degC$ on the same input sweep (Fig.~\ref{fig:cold}). With outdoor temperature, previous modulation, and comfort limit held fixed, the commands at $19\degC$ are 0.701 for the network and 0.716 for the formula. At $18\degC$ they are 0.485 and 0.208. Extraction thus shifts the maximum and exaggerates the decline at the cold end. Below $18\degC$ the normalized room input is clipped at one. Along an actual cooling trajectory the other inputs can change the command as well.
 
-During normal starts, none of the formula's 3840 commands were issued at $18<T_r<T_r^*$. After a heating outage, 282 of 1920 commands (14.69\%) fell in this range across the ten tests. To test the effect of this decline, the formula was evaluated with $\max(T_r,T_r^*)$ in place of $T_r$. The other three inputs continued to come from the building model. This variant, labeled “Input held at peak” in Fig.~\ref{fig:cold}, required no further training.
+During normal starts, none of the formula's 3840 decisions occurred at $18<T_r<T_r^*$. After the primary outage, 282 of 1920 decisions (14.69\%) fell in this range across the ten dates. We replayed recorded states through both deterministic policies (Table~\ref{tab:error}). Within the reversal range, the command RMSE was comparable to its nominal value, but individual errors reached 0.241 on source-network trajectories. At or below $18\degC$, RMSE on those trajectories was 2.5 times the nominal value. These measurements establish a shared temperature response. The cause of the two source-network recovery timeouts remains open.
 
-In eight of ten tests, room temperature reached $18.5\degC$ or lower during the outage. Table~\ref{tab:recovery} covers these eight cold starts. Modifying the formula reduced mean underheating from 14.19 to 4.43~°C·h. Underheating decreased in six cases and was zero with both formulas in the other two. The largest reduction in recovery time occurred on day 360, from 20.50 to 6.25~h.
 \begin{table}[tb]
-\caption{Recovery after the eight outages in which the room cooled to the cold-start threshold}
+\caption{Command error on identical inputs (0--1 command scale). The named policy generated the states. The band denotes $18<T_r<T_r^*$ after an outage targeting $18.5\degC$.}
+\label{tab:error}\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule States & Count & RMSE & Max.\ absolute error\\ \midrule
+Validation, KAN & 384 & 0.0429 & 0.152\\
+Normal holdout, KAN & 3840 & 0.0488 & 0.165\\
+Band, KAN & 550 & 0.0330 & 0.241\\
+Band, formula & 282 & 0.0469 & 0.155\\
+$T_r\leq18\degC$, KAN & 82 & 0.1069 & 0.311\\
+\bottomrule\end{tabular}
+\end{table}
+
+In eight of ten tests, room temperature reached $18.5\degC$ or lower during the outage. Table~\ref{tab:recovery} covers these eight cold starts. On days 107 and 274 the room remained at 22.32 and 22.27~°C, respectively, after 48~h without heating. These dates missed even the mildest cooling target and were excluded from the recovery means. Modifying the formula reduced mean underheating from 14.19 to 4.43~°C·h. Underheating decreased in six cases and was zero with both formulas in the other two. The largest reduction in recovery time occurred on day 360, from 20.50 to 6.25~h.
+\begin{table}[tb]
+\caption{Eight outages reaching $18.5\degC$. Time is the mean time to recovery restricted to 48~h. Electricity and underheating cover the full 48~h.}
 \label{tab:recovery}\centering
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcrrr@{}}
@@ -163,27 +178,64 @@ In eight of ten tests, room temperature reached $18.5\degC$ or lower during the 
 Controller & Recovered & Time, h & $E$, kWh & Underheating, °C·h\\
 \midrule
 Formula & 8/8 & 11.53 & 112.63 & 14.19\\
-Source KAN & 6/8 & --- & 108.85 & 36.97\\
+Source KAN & 6/8 & 21.84 & 108.85 & 36.97\\
 MLP & 8/8 & 9.47 & 99.48 & 9.36\\
 Built-in PI & 8/8 & 5.66 & 98.00 & 4.36\\
 Input held at peak & 8/8 & 6.41 & 113.39 & 4.43\\
+Boost & 8/8 & 5.69 & 113.64 & 3.35\\
 \bottomrule
 \end{tabular}
 \end{table}
-The source KAN did not meet the recovery criterion within 48~h in two cases, so the table omits its mean recovery time across all eight starts. Underheating is measured relative to the scheduled lower comfort limit. Recovery uses a fixed threshold of $20.5\degC$, so a room can register zero underheating before reaching the recovery threshold.
+Two source KAN runs contributed the 48-h observation limit to the restricted mean. Underheating is measured relative to the scheduled lower comfort limit. Recovery uses a fixed $20.5\degC$ threshold, so the room can register zero underheating before recovery.
+
+\begin{table*}[tb]
+\caption{Held-out four-day periods. Differences are formula minus source KAN. Energy is in kWh and discomfort in °C·h. A pass requires $\Delta E/E_{\rm KAN}\leq5\%$ and $\Delta D\leq2$ on the unrounded values.}
+\label{tab:days}\centering
+\begin{tabular}{@{}rrrrrrrrrrrl@{}}
+\toprule & \multicolumn{4}{c}{Penalty $J$} & \multicolumn{3}{c}{Electricity} & \multicolumn{2}{c}{Discomfort} & & \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+Day & Formula & KAN & MLP & PI & $E_{\rm KAN}$ & $\Delta E$ & Change, \% & $D_{\rm KAN}$ & $\Delta D$ & $\Delta V$ & Outcome\\ \midrule
+1 & 243.14 & 242.47 & 283.10 & 225.28 & 242.14 & +0.66 & +0.27 & 0.00 & 0.00 & +0.54 & Pass\\
+15 & 222.36 & 223.46 & 243.98 & 215.59 & 223.21 & -1.11 & -0.50 & 0.00 & 0.00 & +0.38 & Pass\\
+43 & 222.26 & 221.73 & 228.30 & 195.67 & 218.46 & +0.57 & +0.26 & 0.60 & 0.00 & -1.07 & Pass\\
+107 & 128.85 & 126.11 & 213.81 & 56.58 & 73.32 & +4.22 & +5.75 & 10.54 & -0.29 & -0.34 & Fail\\
+117 & 171.24 & 171.77 & 137.47 & 134.91 & 170.42 & +0.06 & +0.04 & 0.21 & -0.09 & -4.30 & Pass\\
+274 & 74.25 & 68.03 & 191.92 & 41.95 & 29.68 & +3.13 & +10.54 & 7.67 & +0.62 & +0.03 & Fail\\
+303 & 159.09 & 155.82 & 155.46 & 126.69 & 155.01 & +3.85 & +2.48 & 0.13 & -0.10 & -1.92 & Pass\\
+313 & 193.27 & 186.94 & 172.53 & 169.04 & 186.54 & +6.36 & +3.41 & 0.00 & 0.00 & -1.06 & Pass\\
+347 & 180.16 & 179.67 & 162.48 & 165.52 & 179.39 & +0.61 & +0.34 & 0.00 & 0.00 & -4.04 & Pass\\
+360 & 205.38 & 207.31 & 193.37 & 195.53 & 206.96 & -1.77 & -0.85 & 0.00 & 0.00 & -5.44 & Pass\\
+\bottomrule\end{tabular}
+\end{table*}
+
+\subsection{Comparison with a Low-Temperature Boost}
+At the primary target, boost saved 43~min on average relative to peak hold and used an additional 0.247~kWh over 48~h (0.218\%). It recovered faster on five dates and tied on three. Electricity use matched within 1\% on every date. Its mean underheating was 3.35~°C·h, compared with 4.43 for peak hold and 14.19 for the unmodified formula. At $17.5\degC$, the unmodified formula recovered in five of eight cases. Both edits recovered in all eight at every severity (Table~\ref{tab:boost}). At the deepest target, the largest time difference occurred on the one date outside the per-date energy allowance. Over the seven individually matched dates, the mean advantage of boost was 0.36~h.
+
+\begin{table}[tb]
+\caption{Peak hold versus boost on the same eight dates at each severity. $\Delta E$ is additional mean 48-h electricity use with boost. The last column counts individual dates matched within 1\% of peak-hold use.}
+\label{tab:boost}\centering
+\begin{tabular}{@{}rrrrr@{}}
+\toprule Target, °C & Peak hold, h & Boost, h & $\Delta E$, kWh & Matched\\ \midrule
+19.5 & 5.19 & 5.06 & 0.104 & 8/8\\
+18.5 & 6.41 & 5.69 & 0.247 & 8/8\\
+17.5 & 8.91 & 7.34 & 0.349 & 7/8\\
+\bottomrule\end{tabular}
+\end{table}
+
+Neither edit caused measurable overheating during the recovery windows. Peak hold and boost had equal observed compressor-start counts in every date--severity pair. At $17.5\degC$, both edits produced more starts than the original formula on two dates. The five-minute sampling interval can miss shorter cycles. Modulation variation $V$ measures changes in the control signal and is distinct from the number of compressor starts.
 
 \section{Discussion and Limitations}
-The preferred architecture depends on how the controller will be deployed. Across the three comparison weeks, the single-layer KAN with nine grid intervals had the lowest mean penalty when the network controlled the building. When the extracted formulas controlled the building over those same weeks, the single-layer architecture with five intervals had the lowest mean penalty. Even for that architecture, similar mean penalties masked excess electricity use in individual periods.
+The preferred architecture depends on how the controller will be deployed. Across the three model-selection weeks, the single-layer KAN with nine grid intervals had the lowest mean penalty when the network controlled the building. When the extracted formulas controlled the building over those same weeks, the single-layer architecture with five intervals had the lowest mean penalty. Even for that architecture, similar mean penalties masked excess electricity use in individual periods.
 
-Approximation error measured on normal trajectories does not characterize the commands a controller will issue at temperatures outside those trajectories. The explicit expression identified the temperature below which the heating command began to weaken as the room cooled. Holding the temperature contribution at its peak made it possible to measure the effect of that decline on recovery. With this change, the room warmed up faster and the heating system used more electricity. The built-in PI controller restored room temperature faster on average than either version of the formula while using less electricity.
+For a single-layer KAN the latent output is a sum of univariate functions, followed by a monotone transformation. The room-temperature contribution can therefore be examined in isolation, as in Fig.~\ref{fig:cold}(a). This architecture also fixes the location of its temperature maximum across outdoor conditions and previous modulation, although these inputs affect command magnitude. Seeds 11 and 23 yielded formulas with linear room-temperature terms before the final transformation. Only the seed-47 formula had an interior maximum. Their replacement counts on the three model-selection weeks were 2/3, 3/3, and 3/3 for seeds 11, 23, and 47, respectively.
 
-These findings apply to one thermal zone, one weather year, and the weights in~\eqref{eq:cost}. Normal and cold starts on the same dates allow the effect of the outage to be examined under those conditions. Performance in another climate or building requires separate tests. Three training seeds are also insufficient to establish how often training produces this temperature response. The threshold $T_r^*$ is specific to the selected formula.
+Energy and comfort give different rankings. As a sensitivity check, we rescored the ten fixed holdout trajectories per controller using $E+wD+0.03V$. On mean penalty the crossover between the formula and MLP occurs at $w\simeq2.19$, and between the formula and PI at $w\simeq99.4$. The formula is favored above each respective crossover. Training used $w=5$. In the primary outage test PI also recovered in 5.66~h using 98.00~kWh. These comparisons concern one thermal zone, one weather year and one selected KAN--formula pair. The three outage severities reuse the same dates. The sensitivity of the cold response to the symbolic function library, weather year, and training seed remains unmeasured in closed loop.
 
 \section{Conclusion}
-The trained KAN yielded a heat pump control law that can be evaluated from four observations without running the network. On held-out periods, the formula achieved a lower mean penalty than the MLP but fell short of the requirement for replacing the source KAN in every period. Analysis of the expression predicted that the heating command would weaken as the room cooled. In eight cold-start tests, modifying this part of the formula reduced mean recovery time by 5.1~h.
+The selected KAN formula met the electricity and discomfort allowances on eight of ten held-out periods, below the prespecified replacement requirement. It exposed a drop in the heating command as the room cooled, a response also present in the source network and amplified during extraction. Holding the temperature contribution at its peak shortened recovery. Once the weakness was identified, requesting full heating below $20\degC$ recovered faster on average at comparable electricity use across all three tested severities. In this case, inspecting the formula identified when a simple intervention would help.
 
 \appendix[Experimental Details]
-Initial screening used the minimum validation penalty in each run, averaged over the three seeds (Table~\ref{tab:screen}). Training episodes started on days 8, 34, 48, 62, 76, 90, 104, 300, 320, and 344. The repository's \code{experiments/} directory contains the per-run results and nine formulas with full-precision coefficients in experiment \code{16-12-2026-14-40-32-017}. Experiments \code{16-12-2026-15-36-09-901} and \code{16-12-2026-15-36-44-919} provide the configurations and commands for reproducing the normal-start and cold-start tests, respectively.
+Initial screening used the minimum validation penalty in each run, averaged over the three seeds (Table~\ref{tab:screen}). Training episodes started on days 8, 34, 48, 62, 76, 90, 104, 300, 320, and 344. The experiment code is identified by Git revision \code{3bd7f5f1e7b4}. The BOPTEST FMU was generated with JModelica on 29 September 2023 (SHA-256 prefix \code{674b9500c1c89fdb}). The boost comparison, including the full model checksum, is in experiment \code{16-12-2026-17-26-53-864}. The repository's \code{experiments/} directory contains the per-run results and nine formulas with full-precision coefficients in experiment \code{16-12-2026-14-40-32-017}. Experiments \code{16-12-2026-15-36-09-901} and \code{16-12-2026-15-36-44-919} provide the configurations and commands for reproducing the normal-start and cold-start tests, respectively.
 \begin{table}[htbp]
 \caption{Minimum validation penalty over 64 episodes, averaged across seeds}
 \label{tab:screen}\centering
@@ -197,7 +249,7 @@ $4$--$4$--$2$--$1$ & 215.44 & 185.65 & 190.46\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:seeds} lists the episode from which the formula was extracted for each run of the single-layer KAN with $G=5$. Command RMSE was calculated on the 384 states visited by the source network over the two validation periods. The MLP checkpoint was selected separately for each seed. The last three columns report each controller's mean weekly penalty across the three test weeks.
+Table~\ref{tab:seeds} lists the episode from which the formula was extracted for each run of the single-layer KAN with $G=5$. Command RMSE was calculated on the 384 states visited by the source network over the two validation periods. The MLP checkpoint was selected separately for each seed. The last three columns report each controller's mean weekly penalty across the three model-selection weeks.
 \begin{table}[htbp]
 \caption{Weekly comparisons for checkpoints selected during 1000 training episodes}
 \label{tab:seeds}\centering
@@ -214,23 +266,22 @@ Seed & KAN episode & RMSE & KAN $J$ & Formula $J$ & MLP $J$\\
 
 Each row of Table~\ref{tab:days} compares the controllers over the same four-day period. In the period starting on day 274, the source network used just 29.68~kWh. The formula used an additional 3.13~kWh, an increase of about 10.5\% against an allowance of 5\%.
 
-\begin{table}[htbp]
-\caption{Penalty in each held-out four-day period}
-\label{tab:days}\centering
-\begin{tabular}{rrrrr}
-\toprule Start day & Formula & KAN & MLP & PI\\ \midrule
-1   & 243.14 & 242.47 & 283.10 & 225.28\\
-15  & 222.36 & 223.46 & 243.98 & 215.59\\
-43  & 222.26 & 221.73 & 228.30 & 195.67\\
-107 & 128.85 & 126.11 & 213.81 & 56.58\\
-117 & 171.24 & 171.77 & 137.47 & 134.91\\
-274 & 74.25  & 68.03  & 191.92 & 41.95\\
-303 & 159.09 & 155.82 & 155.46 & 126.69\\
-313 & 193.27 & 186.94 & 172.53 & 169.04\\
-347 & 180.16 & 179.67 & 162.48 & 165.52\\
-360 & 205.38 & 207.31 & 193.37 & 195.53\\
-\bottomrule
-\end{tabular}
+Table~\ref{tab:paired} reports the paired effect of peak hold at the primary cooling target. Days 347 and 360 accounted for 28.25 of the 41 hours saved across all eight starts. Both formulas had zero overheating on every date.
+
+\begin{table}[tb]
+\caption{Peak hold minus the original formula at $18.5\degC$. Negative time differences indicate faster recovery. $U$ is underheating in °C·h.}
+\label{tab:paired}\centering
+\begin{tabular}{@{}rrrrr@{}}
+\toprule Day & $\Delta$Time, h & $\Delta E$, kWh & $\Delta U$ & $\Delta V$\\ \midrule
+1 & -0.25 & +0.22 & 0.00 & -0.02\\
+15 & -0.25 & +0.10 & 0.00 & +0.07\\
+43 & 0.00 & +0.03 & -0.01 & 0.00\\
+117 & -0.75 & +0.33 & -1.64 & -0.01\\
+303 & -7.75 & +3.46 & -6.22 & +0.79\\
+313 & -3.75 & +0.82 & -7.82 & -0.09\\
+347 & -14.00 & +0.72 & -32.71 & -0.69\\
+360 & -14.25 & +0.42 & -29.74 & +0.31\\
+\bottomrule\end{tabular}
 \end{table}
 
 \bibliographystyle{IEEEtran}

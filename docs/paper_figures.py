@@ -4,7 +4,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-from heating.frozen_checks import config, formula_functions
+from heating.frozen_checks import config, policies
 
 DOCS = Path(__file__).resolve().parent
 EXP = DOCS.parent / "experiments"
@@ -38,18 +38,30 @@ def training():
 
 def cold_start():
     cfg = config(NORMAL)
-    rule, peak = formula_functions(NORMAL, cfg)
-    fig, (left, right) = plt.subplots(1, 2, figsize=(7.1, 2.55), layout="constrained")
+    commands, peak_temp = policies(NORMAL, cfg, config(EXP / cfg["source_suite"]))
+    fig, (edge, left, right) = plt.subplots(1, 3, figsize=(7.1, 2.45), layout="constrained")
     for path, label, color in [(NORMAL, "Normal start", "#c5c6cb"), (COLD, "After heating outage", "#73a9c5")]:
         data = [r for day in cfg["days"] for r in rows(path/f"trace-{day}.csv") if r["controller"]=="formula"]
         left.scatter([float(r["pre_room"]) for r in data], [float(r["command"]) for r in data],
                      s=2, alpha=.5, color=color, label=label, rasterized=True)
     t = np.linspace(17, 26, 451)
-    left.plot(t, rule(np.clip((21-t)/3,-1,1), 0, -.5, 1), color="#722e44", lw=1.5, label="Other inputs held fixed")
-    left.axvspan(18,21-3*peak,color="#dc973a",alpha=.15)
-    left.set(xlabel="Room temperature before command (°C)", ylabel="Heat pump command", ylim=(-.03,1.04))
-    left.set_title("(a) Formula response", fontsize=9)
-    left.legend(fontsize=6, loc="upper right")
+    states = np.column_stack((np.clip((21-t)/3, -1, 1), np.zeros_like(t),
+                              np.full_like(t, -.5), np.ones_like(t))).astype("float32")
+    for key, label, color, style in [("pykan", "Source KAN", "#153f70", "--"),
+                                     ("formula", "Formula", "#722e44", "-")]:
+        action = np.array([commands[key](x) for x in states])
+        # With one additive layer, centering the latent output isolates the room edge.
+        latent = np.arctanh(2 * action - 1)
+        edge.plot(t, latent - np.interp(21, t, latent), style, color=color, label=label)
+        left.plot(t, action, style, color=color, lw=1.3, label=label)
+    for ax in (edge, left):
+        ax.axvspan(18, peak_temp, color="#dc973a", alpha=.15)
+        ax.set_xlabel("Room temperature (°C)")
+        ax.set_xlim(t.min(), t.max())
+    edge.set(ylabel="Contribution relative to 21 °C", title="(a) Room-temperature edge")
+    edge.legend(fontsize=6)
+    left.set(ylabel="Heat pump command", ylim=(-.03,1.04), title="(b) Command response")
+    left.legend(fontsize=5.5, loc="upper right")
     data = rows(COLD/"trace-347.csv")
     for key, label, color, ls in [("formula","Formula","#722e44","-"), ("clamped","Input held at peak","#17679a","--"),
                                    ("PI","Built-in PI","#308261",":")]:
@@ -58,7 +70,7 @@ def cold_start():
                    label=label, color=color, ls=ls, lw=1.35)
     right.axhline(20.5, lw=.7, ls="-.", color=".4")
     right.set(xlabel="Time since control resumed (h)", ylabel="Room temperature (°C)", xlim=(0,48))
-    right.set_title("(b) Recovery on day 347", fontsize=9)
+    right.set_title("(c) Recovery on day 347", fontsize=9)
     right.legend(fontsize=6)
     fig.savefig(DOCS/"figures/cold-start.pdf", dpi=250)
     plt.close(fig)
