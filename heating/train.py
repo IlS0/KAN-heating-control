@@ -115,13 +115,16 @@ def update(policy, optimizer, batch):
             optimizer.step()
 
 
-def training_checks(building, kind, seed, episodes, initial_actor=None, resume=None, validation_every=8):
+def training_checks(building, kind, seed, episodes, initial_actor=None, resume=None, validation_every=8, actor_factory=None):
     """Yield the policy after each validation, at a completed PPO batch boundary."""
     if validation_every % PROTOCOL["rollout_episodes"]:
         raise ValueError("Validate after complete PPO batches")
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     policy = Policy(kind)
+    if actor_factory is not None:
+        with torch.random.fork_rng(devices=[]):
+            policy.actor = actor_factory()
     if initial_actor is not None:
         policy.actor.load_state_dict(initial_actor)
     optimizer = torch.optim.Adam(policy.parameters(), lr=PROTOCOL["lr"])
