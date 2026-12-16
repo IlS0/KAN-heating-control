@@ -1,0 +1,15 @@
+{
+  "study": "16-12-2026-12-33-27-636",
+  "name": "efficient-kan_4-1_g3",
+  "library": "efficient-kan",
+  "widths": [
+    4,
+    1
+  ],
+  "grid": 3,
+  "degree": 3,
+  "version": "7b6ce1c87f18c8bc90c208f6b494042344216b11",
+  "upstream": "https://github.com/Blealtan/efficient-kan",
+  "module_sha256": "c2b984359fe483640fcc2313570bbbd2128eede99bdbf0fa586ec8e0e1a1ecb7",
+  "trainable_parameters": 33
+}

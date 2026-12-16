@@ -36,10 +36,17 @@ def parameters(arm):
     return sum(i * o * arm["knots"] + o for i, o in zip(arm["widths"], arm["widths"][1:]))
 
 
-def policy_for(arm):
+def make_actor(arm, seed):
+    if "library" in arm:
+        from .library_actors import LibraryActor
+        return LibraryActor(arm, seed)
+    return SplineNetwork(arm["widths"], arm["knots"])
+
+
+def policy_for(arm, seed=1):
     policy = Policy("KAN")
     if arm["name"] != REFERENCE:
-        policy.actor = SplineNetwork(arm["widths"], arm["knots"])
+        policy.actor = make_actor(arm, seed)
     return policy
 
 
@@ -66,7 +73,7 @@ def train_seed(job):
     try:
         for row, policy, optimizer, rng in training_checks(
                 building, "KAN", seed, budget, resume=state, validation_every=study["validation_every"],
-                actor_factory=lambda: SplineNetwork(arm["widths"], arm["knots"])):
+                actor_factory=lambda: make_actor(arm, seed)):
             score = row["validation_penalty"]
             if best is None or score < best["score"]:
                 best = dict(episode=row["episode"], score=score, policy=deepcopy(policy.state_dict()))
@@ -92,11 +99,18 @@ def ranking(folder):
             if [r["episode"] for r in screen] != list(expected):
                 raise ValueError(f"Incomplete screening history for {name} seed {seed}")
             scores.append(min(r["validation_penalty"] for r in screen))
-        results.append((float(np.mean(scores)), parameters(config(folder.parent / directory)), name, scores))
+        arm = config(folder.parent / directory)
+        size = arm["trainable_parameters"] if "library" in arm else parameters(arm)
+        results.append((float(np.mean(scores)), size, name, scores))
     return sorted(results)
 
 
 def finalists(folder):
+    study = config(folder)
+    if "libraries" in study:
+        ranks = ranking(folder)
+        return [next(r[2] for r in ranks if config(folder.parent / study["variants"][r[2]])["library"] == lib)
+                for lib in study["libraries"]]
     return [REFERENCE] + [r[2] for r in ranking(folder) if r[2] != REFERENCE][:2]
 
 
@@ -106,6 +120,11 @@ def main():
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
     study = config(args.folder)
+    if "libraries" in study:
+        # Import upstream dependencies once before forking the independent FMI processes.
+        import kan
+        import efficient_kan
+        torch.set_num_threads(1)
     if config(args.folder.parent / study["source"]) != PROTOCOL:
         raise ValueError("Incompatible PPO protocol")
     for stage in ("screen_episodes", "final_episodes"):

@@ -1,0 +1,56 @@
+{
+  "source": "16-12-2026-00-43-12-098",
+  "comparison": "16-12-2026-10-28-22-913",
+  "libraries": [
+    "pykan",
+    "efficient-kan"
+  ],
+  "seeds": [
+    11,
+    23,
+    47
+  ],
+  "screen_episodes": 64,
+  "final_episodes": 256,
+  "validation_every": 8,
+  "test_start_days": [
+    25,
+    80,
+    335
+  ],
+  "test_duration_days": 7,
+  "selection": "Best mean of per-seed minimum validation J at 64 per library; ties by fewer trainable actor parameters then name. Checkpoint by minimum validation J through 256.",
+  "hypothesis": "Weekly penalty at least 10% lower and energy at most 5% higher than the previous best mean KAN (4-1_k3) in at least 6/9 pairs, for each library finalist.",
+  "formula_hypothesis": "Fit degree 1 and 2 polynomials to actor logits on training days 8,34,48, choose smallest degree with validation action RMSE <=0.025 and max <=0.1; otherwise report lowest RMSE as exploratory. Weekly energy <=1.05 times actor and extra discomfort <=3.5 degree-hours in all 9 pairs.",
+  "protocol": "Existing PPO, same critic, rewards, weather and seeds. Cubic B-splines with fixed uniform grid (interval count). Native SiLU base branch, native hidden initialization and propagation; zero initial output branches plus one trainable output bias -0.45. No pretraining or grid adaptation.",
+  "comparators": [
+    "4-1_k3",
+    "MLP",
+    "PI"
+  ],
+  "test_note": "Fixed comparative benchmark reused from previous study; excluded from fitting and selection.",
+  "formula_fit_days": [
+    8,
+    34,
+    48
+  ],
+  "formula_degrees": [
+    1,
+    2
+  ],
+  "torch_version": "2.8.0+cu128",
+  "variants": {
+    "pykan_4-1_g3": "16-12-2026-12-33-27-639",
+    "pykan_4-1_g5": "16-12-2026-12-33-28-240",
+    "pykan_4-2-1_g3": "16-12-2026-12-33-28-250",
+    "pykan_4-2-1_g5": "16-12-2026-12-33-28-262",
+    "pykan_4-4-2-1_g3": "16-12-2026-12-33-28-272",
+    "pykan_4-4-2-1_g5": "16-12-2026-12-33-28-285",
+    "efficient-kan_4-1_g3": "16-12-2026-12-33-28-298",
+    "efficient-kan_4-1_g5": "16-12-2026-12-33-28-315",
+    "efficient-kan_4-2-1_g3": "16-12-2026-12-33-28-321",
+    "efficient-kan_4-2-1_g5": "16-12-2026-12-33-28-329",
+    "efficient-kan_4-4-2-1_g3": "16-12-2026-12-33-28-336",
+    "efficient-kan_4-4-2-1_g5": "16-12-2026-12-33-28-344"
+  }
+}

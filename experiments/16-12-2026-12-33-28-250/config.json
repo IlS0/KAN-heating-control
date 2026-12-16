@@ -1,0 +1,15 @@
+{
+  "study": "16-12-2026-12-33-27-636",
+  "name": "pykan_4-2-1_g3",
+  "library": "pykan",
+  "widths": [
+    4,
+    2,
+    1
+  ],
+  "grid": 3,
+  "degree": 3,
+  "version": "0.2.8",
+  "upstream": "https://github.com/KindXiaoming/pykan",
+  "trainable_parameters": 81
+}
