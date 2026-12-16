@@ -47,6 +47,9 @@ def run_test(job):
         for label, command in controllers:
             for day in study["test_start_days"]:
                 rows, m = episode(building, day, study["test_duration_days"], command)
+                m["underheating_kh"] = sum(r["underheating_kh"] for r in rows)
+                m["overheating_kh"] = sum(r["overheating_kh"] for r in rows)
+                np.testing.assert_allclose(m["underheating_kh"] + m["overheating_kh"], m["discomfort_kh"])
                 np.testing.assert_array_equal([r["time_s"] for r in rows], np.arange(
                     day * DAY + STEP, (day + study["test_duration_days"]) * DAY + STEP, STEP))
                 if not all(np.isfinite(list(m.values()))):

@@ -134,7 +134,8 @@ def report(folder):
     curves(folder, study, selected, study["final_episodes"], folder / "finalists.png", 3)
     with (folder / "weekly.csv").open() as stream:
         records = {(r["controller"], int(r["seed"]), int(r["day"])):
-                   {k:float(r[k]) for k in ("penalty", "energy_kwh", "discomfort_kh", "variation")}
+                   {k: float(r[k]) for k in ("penalty", "energy_kwh", "discomfort_kh", "variation",
+                                             "underheating_kh", "overheating_kh")}
                    for r in csv.DictReader(stream)}
     if len(records) != (len(selected)*2+1)*len(seeds)*len(days)+len(days):
         raise ValueError("Unexpected weekly evaluation coverage")
@@ -162,7 +163,12 @@ def report(folder):
                    "12 архитектур × 3 сида. Четыре нормализованных входа, одна команда тепловому насосу. "
                    "Числа между 4 и 1 обозначают ширину скрытых слоёв. На каждом ребре обучается кусочно-линейная функция "
                    "с 3, 5 или 9 равноотстоящими узлами. В скрытых узлах используется tanh суммы входящих функций со смещением.",
+                   "Проверяем три вопроса. Как при фиксированном бюджете меняется штраф с шириной, глубиной "
+                   "и числом узлов интерполяции? Сохраняет ли преимущество выбранная архитектура на новых неделях? "
+                   "Сохраняет ли упрощённая формула комфорт и расход энергии при замкнутом управлении?",
                    "Во всех запусках одинаковые PPO, критик 4–32–1, награда, дни погоды и начальная команда. "
+                   "Сравнения между архитектурами парные по сиду и погоде. В многослойных сетях начальные скрытые "
+                   "рёбра линейные со случайным наклоном, начальные выходные рёбра нулевые. "
                    "Один эпизод — 48 часов, 192 действия. Каждые восемь эпизодов политика без шума проходит два "
                    "валидационных отрезка. J = энергия в кВт·ч + 5 × дискомфорт в °C·ч + 0,03 × сумма изменений команды.",
                    "## Отбор при бюджете 64 эпизода",
@@ -208,9 +214,12 @@ def report(folder):
                     "и формулы завершён на валидации. Средние для обученных политик охватывают 9 пар, "
                     "для детерминированного встроенного PI — 3 недели. MLP обучена тем же PPO до 256 эпизодов."]
     plain = [*selected, "MLP", "PI"]
-    description.append(markdown_table(["Политика", "J / нед.", "кВт·ч / нед.", "°C·ч / нед."],
-                                      [[title(n), *means(n)] for n in plain] +
-                                      [[title(n)+" (формула)", *means(n+"_rule")] for n in selected]))
+    weekly_rows = []
+    for label, n in [(title(n), n) for n in plain] + [(title(n)+" (формула)", n+"_rule") for n in selected]:
+        weekly_rows.append([label, *means(n), f"{values(n, 'underheating_kh').mean():.2f}",
+                            f"{values(n, 'overheating_kh').mean():.2f}"])
+    description.append(markdown_table(["Политика", "J / нед.", "кВт·ч / нед.", "Дискомфорт, °C·ч",
+                                       "Ниже уставки, °C·ч", "Выше уставки, °C·ч"], weekly_rows))
     test_plot(folder, plain, records, seeds, days)
     description += ["![Парные недельные показатели](test-weeks.png)",
                     "Условие успеха новой архитектуры — уменьшение J минимум на 10% при росте энергии максимум на 5% "
