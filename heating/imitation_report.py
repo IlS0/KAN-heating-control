@@ -11,6 +11,7 @@ import torch
 from .building import DAY, STEP
 from .evaluate import FEATURES
 from .imitation import imitation_weights, validate_design
+from .learning_curves import plot as plot_learning_curves
 from .pilot import totals
 from .train import Policy, penalty
 from .weekly import load_policy
@@ -93,6 +94,7 @@ def temperature_response(folder, cfg):
 def report(folder):
     cfg = json.loads((folder / "config.json").read_text())
     validate_design(folder, cfg)
+    plot_learning_curves(folder)
     records = read_records(folder, cfg)
     render_plot(folder, records, cfg)
     temperature_response(folder, cfg)

@@ -9,6 +9,7 @@ from matplotlib import pyplot as plt
 import torch
 
 from .building import Building
+from .learning_curves import plot as plot_learning_curves
 from .pilot import write_csv
 from .train import Policy, PROTOCOL, evaluate
 
@@ -99,6 +100,7 @@ def main():
     folder = parser.parse_args().folder
     if json.loads((folder/"config.json").read_text()) != PROTOCOL:
         raise ValueError("Unexpected protocol")
+    plot_learning_curves(folder)
     torch.set_num_threads(1)
     building = Building()
     results = []
