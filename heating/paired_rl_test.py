@@ -121,6 +121,16 @@ def run_job(job):
                 rule,details=formula_entry(sym.actor,states,original)
                 details["episode"]=n
                 (folder/f"formula-{name}-{budget}-{seed}.json").write_text(json.dumps(details))
+                if budget==256:
+                    slices=[]
+                    for i in range(4):
+                        x=np.tile(np.array([0.,0.,-.5,1.],dtype=np.float32),(65,1))
+                        x[:,i]=np.linspace(-1,1,len(x))
+                        with torch.no_grad():
+                            actual=(1+policy.actor(torch.from_numpy(x)).tanh().numpy())/2
+                        for t,a,b in zip(x[:,i],actual,np.broadcast_to(rule(x),actual.shape)):
+                            slices.append(dict(feature=i,x=t,actor=a,formula=b))
+                    write_csv(folder/f"response-{name}-{seed}.csv",slices)
             for group in groups:
                 controls=[(name,policy.command)]
                 if rule:

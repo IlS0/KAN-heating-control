@@ -116,6 +116,25 @@ def trajectories(folder,cfg):
     plt.close(fig)
 
 
+def responses(folder,arm,name,seeds):
+    fig,axes=plt.subplots(2,2,figsize=(8,5.5),sharey=True,layout="constrained")
+    labels=["В комнате, °C","Снаружи, °C","Предыдущая команда","Нижняя уставка, °C"]
+    for seed in seeds:
+        rows=read(folder/f"response-{name}-{seed}.csv")
+        for i,ax in enumerate(axes.flat):
+            curve=[r for r in rows if int(r["feature"])==i]
+            t=numbers(curve,"x").astype(float)
+            physical=[21-3*t,3+12*t,(t+1)/2,18+3*t][i]
+            line,=ax.plot(physical,numbers(curve,"actor").astype(float),label=str(seed))
+            ax.plot(physical,numbers(curve,"formula").astype(float),"--",color=line.get_color())
+            ax.set_xlabel(labels[i])
+            ax.set_ylim(-.02,1.02)
+    axes.flat[0].legend(title="Seed")
+    fig.supylabel("Команда насосу")
+    fig.savefig(arm/"responses.png",dpi=145)
+    plt.close(fig)
+
+
 def report(folder,screen_only):
     cfg=config(folder)
     seeds,ref=cfg["seeds"],cfg["reference"]
@@ -258,7 +277,13 @@ def report(folder,screen_only):
                      (256,"MLP"),(288,"continued_MLP")]]),
                "![Кривые дополнительного обучения](continuation.png)"]
     base,ft=[numbers(vals("matrix",b,n),"penalty") for b,n in [(256,ref+"_rule"),(288,"continued_symbolic")]]
-    sections.append(f"Дообучение выражения снизило J минимум на 5% в {(ft<=.95*base).sum()}/9 пар при требовании 6/9.")
+    continued_mlp=numbers(vals("matrix",288,"continued_MLP"),"penalty")
+    sections.append(f"Дообучение выражения снизило J минимум на 5% в {(ft<=.95*base).sum()}/9 пар "
+                    f"при требовании 6/9. Относительно MLP с тем же бюджетом выражение дало меньший J в "
+                    f"{(ft<continued_mlp).sum()}/9 пар. Разбивка ниже показывает зависимость результата от сида.")
+    sections.append(markdown_table(["Seed","Средний J формулы","Средний J численной pykan","Средний J MLP"],
+                    [[s,*[f"{numbers([records['matrix',288,n][s,d] for d in cfg['tests']['matrix']], 'penalty').mean():.2f}"
+                          for n in ("continued_symbolic","continued_numeric","continued_MLP")]] for s in seeds]))
     structural=cfg["prune_refine"]["source"]
     sections+=["## Встроенные prune() и refine() с продолжением PPO",
                f"Дополнительная проверка для {structural}, выбранной по валидации как лучший финалист со скрытым слоем. "
@@ -314,6 +339,11 @@ def report(folder,screen_only):
              markdown_table(["Политика","J / неделю","кВт·ч / неделю","°C·ч / неделю"],
                             [[k,*means(vals("matrix",budget,k))] for k in [n,"MLP"]]),
              f"[Кривые](training.png) · [Протокол, версии и команды воспроизведения](../{folder.name}/summary.md)."]
+        if n in selected:
+            responses(folder,arm,n,seeds)
+            txt.append("На сечениях меняется один вход. Остальные фиксированы на комнатной температуре 21 °C, "
+                       "наружной 3 °C, предыдущей команде 25% и нижней уставке 21 °C. Сплошная линия — "
+                       "исходная RL-политика, пунктирная — извлечённая формула. [Графики отклика](responses.png).")
         (arm/"summary.md").write_text("\n\n".join(txt)+"\n")
     (folder/"summary.md").write_text("\n\n".join(sections)+"\n")
 
