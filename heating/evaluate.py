@@ -26,6 +26,14 @@ def design(x):
     return np.column_stack(columns)
 
 
+def exact_spline_weights(policy):
+    """Convert each linear spline into a line plus three hinges on the clipped domain."""
+    edges = policy.actor.values.detach().numpy().astype(float)
+    slopes = np.diff(edges, axis=1) / 0.5
+    intercept = policy.actor.bias.item() + (edges[:, 0] + slopes[:, 0]).sum()
+    return np.r_[intercept, np.column_stack((slopes[:, 0], np.diff(slopes, axis=1))).ravel()]
+
+
 def simplify(policy, train_x, val_x):
     # A degree-one spline on each edge has an exact linear-plus-hinges expansion.
     # Fit smaller submodels to KAN logits on training trajectories only.
@@ -41,10 +49,7 @@ def simplify(policy, train_x, val_x):
         return coef, float(np.sqrt(np.mean(error**2))), float(max(abs(error)))
 
     # Start with the exact spline even if some knots had no training visits.
-    edges = policy.actor.values.detach().numpy().astype(float)
-    slopes = np.diff(edges, axis=1) / 0.5
-    intercept = policy.actor.bias.item() + (edges[:, 0] + slopes[:, 0]).sum()
-    coef = np.r_[intercept, np.column_stack((slopes[:, 0], np.diff(slopes, axis=1))).ravel()]
+    coef = exact_spline_weights(policy)
     cols = list(range(len(coef)))
     exact_error = (1 + np.tanh(val_design @ coef)) / 2 - val_y
     rmse, peak = float(np.sqrt(np.mean(exact_error**2))), float(max(abs(exact_error)))
@@ -72,6 +77,14 @@ def expression(weights):
             term = f"x{j+1}" if knot is None else f"max(0, x{j+1} - ({knot:g}))"
             parts.append(f"{weight:+.10g} * {term}")
     return "0.5 * (1 + tanh(" + " ".join(parts) + "))"
+
+
+def extract_rule(building, policy):
+    """Fit on three training trajectories and prune on the two validation trajectories."""
+    train_x = np.concatenate([evaluate(building, d, policy.command)[0] for d in PROTOCOL["train_days"][:3]])
+    val_x = np.concatenate([evaluate(building, d, policy.command)[0] for d in PROTOCOL["validation_days"]])
+    weights, errors = simplify(policy, train_x, val_x)
+    return weights, errors, train_x
 
 
 def plot_edges(policy, weights, visits, target):
@@ -116,11 +129,7 @@ def main():
             policy.load_state_dict(torch.load(folder/"checkpoints"/f"{kind}-{seed}.pt", weights_only=True))
             controllers = {kind: policy.command}
             if kind == "KAN":
-                train_x = np.concatenate([evaluate(building, d, policy.command)[0]
-                                          for d in PROTOCOL["train_days"][:3]])
-                val_x = np.concatenate([evaluate(building, d, policy.command)[0]
-                                        for d in PROTOCOL["validation_days"]])
-                weights, errors = simplify(policy, train_x, val_x)
+                weights, errors, train_x = extract_rule(building, policy)
                 def formula(x):
                     return float((1 + np.tanh(design(x[None])[0] @ weights)) / 2)
                 controllers["formula"] = formula

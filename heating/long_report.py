@@ -19,7 +19,8 @@ def report(folder):
     every = cfg["validation_every"]
     source = folder.parent / cfg["source"]
     original = json.loads((source / "config.json").read_text())
-    summaries = ["# Продление обучения MLP-PPO", "",
+    actor = cfg["architecture"]
+    summaries = [f"# Продление обучения {actor}-PPO", "",
                  f"Бюджет увеличен с {short} до {long} эпизодов на каждый seed. "
                  f"Число шагов в эпизоде — {original['steps']}. После каждых {every} эпизодов "
                  "детерминированная политика проходит два фиксированных валидационных эпизода. "
@@ -33,7 +34,7 @@ def report(folder):
     histories = []
     for seed in cfg["seeds"]:
         history = {int(r["episode"]): float(r["validation_penalty"])
-                   for r in read_rows(folder / f"validation-MLP-{seed}.csv")}
+                   for r in read_rows(folder / f"validation-{actor}-{seed}.csv")}
         assert list(history) == list(range(every, long+1, every))
         histories.append(history)
         best_short = min((n for n in history if n <= short), key=history.get)
@@ -54,7 +55,7 @@ def report(folder):
         summaries.append(f"- Эпизод {n} — {mean(h[n] for h in histories):.2f}.")
     summaries += ["", "## Перенос выбранных политик", "",
                   "Для каждого бюджета взяты веса с наименьшим штрафом на валидации. Проверка проведена "
-                  f"на трёх новых семидневных периодах со стартом в дни {', '.join(map(str,weeks))}. "
+                  f"на трёх отложенных семидневных периодах со стартом в дни {', '.join(map(str,weeks))}. "
                   "Начало и суточный прогрев под PI совпадают для всех контроллеров. "
                   "J = энергия + 5 × дискомфорт + 0,03 × сумма изменений команды.", "",
                   "| Бюджет, эпизоды | Энергия, кВт·ч/неделю | Дискомфорт, °C·ч/неделю | J |",

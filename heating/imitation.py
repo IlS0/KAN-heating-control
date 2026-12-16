@@ -7,9 +7,9 @@ import numpy as np
 import torch
 
 from .building import Building, DAY, DIGEST, STEP
-from .evaluate import design, expression, simplify
+from .evaluate import design, expression, extract_rule
 from .pilot import write_csv
-from .train import Policy, PROTOCOL, evaluate, train
+from .train import Policy, PROTOCOL, train
 from .weekly import episode, load_policy
 
 
@@ -95,9 +95,7 @@ def run_test(building, folder, cfg, seed):
         direct = load_policy(folder.parent / cfg["source"], "KAN", seed)
         warm = load_policy(folder, "KAN", seed)
         # Extract on the same training/validation days as the original pilot.
-        train_x = np.concatenate([evaluate(building, d, warm.command)[0] for d in PROTOCOL["train_days"][:3]])
-        val_x = np.concatenate([evaluate(building, d, warm.command)[0] for d in PROTOCOL["validation_days"]])
-        weights, errors = simplify(warm, train_x, val_x)
+        weights, errors, _ = extract_rule(building, warm)
         formula_text = dict(expression=expression(weights), **errors)
         def rule(state):
             return float((1 + np.tanh(design(state[None])[0] @ weights)) / 2)
