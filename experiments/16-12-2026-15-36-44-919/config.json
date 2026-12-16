@@ -1,0 +1,14 @@
+{
+  "holdout": "16-12-2026-15-36-09-901",
+  "cooling_command": 0.0,
+  "target_start_c": 18.5,
+  "max_outage_hours": 48,
+  "recovery_hours": 48,
+  "recovered_c": 20.5,
+  "sustained_hours": 2,
+  "controllers": ["formula", "pykan", "MLP", "PI", "clamped"],
+  "protocol": "Same calendar blocks and PI warmups as holdout. Cut heating to first sample at or below target, or to the time cap; replay identical outage for all controllers. Report unmet starts separately. Recovery time is end of first continuously qualifying 2h sequence of 15-minute temperature samples; censor at 48h. Count pre-action visits at 18<T<turn and T<=18 separately.",
+  "hypothesis": "In target-reaching scenarios, removing only the decline of heating command below the analytic turning point reduces mean 48-hour underheating relative to the original formula. Report paired results and censoring; indeterminate if no starts qualify.",
+  "clamped": "Diagnostic intervention: below turning temperature, use formula value at the turning point for current other inputs; elsewhere original formula. Fixed before testing, no fits.",
+  "response_slice": {"outdoor_c": 3, "previous_command": 0.25, "lower_c": 21}
+}

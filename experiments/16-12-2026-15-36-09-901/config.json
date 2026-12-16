@@ -1,0 +1,16 @@
+{
+  "budget_study": "16-12-2026-14-40-32-017",
+  "source_suite": "16-12-2026-13-19-51-038",
+  "actor": "pykan_4-1_g5",
+  "actor_seed": 47,
+  "actor_episode": 816,
+  "mlp_seed": 23,
+  "mlp_episode": 312,
+  "controllers": ["formula", "pykan", "MLP", "PI"],
+  "days": [1, 15, 43, 107, 117, 274, 303, 313, 347, 360],
+  "duration_days": 4,
+  "warmup_days": 1,
+  "selection": "Fixed calendar blocks in early/late heating season with room for an unused 1-day PI warmup and 4-day evaluation. Exclude all earlier train, validation, smoke and test periods including their warmups. Only one distinct Brussels weather file in the project.",
+  "primary": "Standalone formula has lower mean J than frozen MLP on 10 equally long blocks. Compare to PI and source actor on all metrics, report every block; no retuning.",
+  "replacement": "Relative to the source actor, formula energy <=105% and discomfort <=actor+0.5 degree-hours per day on every block."
+}
