@@ -1,0 +1,13 @@
+{
+  "train": {
+    "rows": 1920,
+    "imitation_rmse": 0.04998362064361572,
+    "persistence_rmse": 0.0488693006336689
+  },
+  "validation": {
+    "rows": 384,
+    "imitation_rmse": 0.04557611793279648,
+    "persistence_rmse": 0.042369283735752106
+  },
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER"
+}

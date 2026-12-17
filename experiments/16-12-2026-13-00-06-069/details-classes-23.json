@@ -1,0 +1,4 @@
+{
+  "device": "cuda",
+  "teacher_episode": 48
+}
