@@ -9,6 +9,7 @@ htmlcov/
 
 # Виртуальные окружения и локальные настройки
 AGENTS.md
+/RESEARCH_NOTES.md
 .codex/
 .venv/
 venv/

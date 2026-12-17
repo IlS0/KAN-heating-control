@@ -161,7 +161,7 @@ def report(folder):
                 "[Выражения для каждого seed](formulas.md)", "", "## Воспроизведение", "",
                 f"При активном окружении tatneft из корня проекта задайте `folder={folder}`. "
                 f"Веса исходной KAN воспроизводятся по [протоколу пилота](../{cfg['source']}/summary.md). "
-                "FMPy и FMU устанавливаются по [рабочим заметкам](../../RESEARCH_NOTES.md). "
+                "FMPy и FMU устанавливаются по [инструкции по подготовке среды](../../README.md#воспроизведение). "
                 "Команды ниже сохраняют сырые траектории и веса локально.", "",
                 "```bash", 'bash heating/run.sh heating.imitation "$folder" demos',
                 'bash heating/run.sh heating.imitation "$folder" fit --device cuda',

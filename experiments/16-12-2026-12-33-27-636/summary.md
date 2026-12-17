@@ -80,7 +80,7 @@
 
 ## Воспроизведение
 
-В conda tatneft использованы PyTorch 2.8.0+cu128, FMPy, SciPy, scikit-learn, NumPy и Matplotlib. Используйте [pykan 0.2.8](https://pypi.org/project/pykan/0.2.8/) и [efficient-kan на зафиксированном коммите](https://github.com/Blealtan/efficient-kan/tree/7b6ce1c87f18c8bc90c208f6b494042344216b11). Пакет efficient_kan можно импортировать непосредственно из каталога src этого коммита. Для хранения зависимостей внутри проекта запускатель включает data/runtime/packages в PYTHONPATH. Подготовка BOPTEST описана в [рабочих заметках](../../RESEARCH_NOTES.md). Для исторических контроллеров требуется weekly.csv [предыдущей серии](../16-12-2026-10-28-22-913/summary.md).
+В conda tatneft использованы PyTorch 2.8.0+cu128, FMPy, SciPy, scikit-learn, NumPy и Matplotlib. Используйте [pykan 0.2.8](https://pypi.org/project/pykan/0.2.8/) и [efficient-kan на зафиксированном коммите](https://github.com/Blealtan/efficient-kan/tree/7b6ce1c87f18c8bc90c208f6b494042344216b11). Пакет efficient_kan можно импортировать непосредственно из каталога src этого коммита. Для хранения зависимостей внутри проекта запускатель включает data/runtime/packages в PYTHONPATH. Подготовка BOPTEST описана в [разделе о воспроизведении](../../README.md#воспроизведение). Для исторических контроллеров требуется weekly.csv [предыдущей серии](../16-12-2026-10-28-22-913/summary.md).
 
 В использованном окружении pykan уже установлен. Официальный архив efficient-kan импортирован без изменения исходных файлов. Команды для подготовки этой зависимости из корня проекта
 

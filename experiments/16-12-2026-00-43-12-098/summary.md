@@ -25,4 +25,14 @@
 
 Исходные значения по всем 30 прогонам находятся в локальном файле `test.csv`, который создаёт команда оценки, правила — в [formulas.md](formulas.md). На графиках [seed 11](edges-11.png), [seed 23](edges-23.png) и [seed 47](edges-47.png) показаны функции на связях до и после упрощения. Серым выделен диапазон посещённых состояний на трёх обучающих периодах, использованных при извлечении формулы.
 
-Команды воспроизведения приведены в [рабочих заметках](../../RESEARCH_NOTES.md). Использованы Python 3.10.18, numpy 2.2.6, torch 2.8.0, matplotlib 3.10.6 и FMPy 0.3.20. SHA-256 FMU, разбиение погодного года, гиперпараметры, допуски и seed сохранены в [config.json](config.json).
+Подготовка симулятора описана в [разделе о воспроизведении](../../README.md#воспроизведение). Использованы Python 3.10.18, numpy 2.2.6, torch 2.8.0, matplotlib 3.10.6 и FMPy 0.3.20. SHA-256 FMU, разбиение погодного года, гиперпараметры, допуски и seed сохранены в [config.json](config.json).
+
+Чтобы повторить пилотный эксперимент, выполните из корня репозитория:
+
+```bash
+experiment=$(bash heating/run.sh heating.train)
+for seed in 11 23 47; do
+    bash heating/run.sh heating.train --folder "$experiment" --seed "$seed"
+done
+bash heating/run.sh heating.evaluate "$experiment"
+```
