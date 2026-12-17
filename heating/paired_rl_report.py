@@ -313,7 +313,7 @@ def report(folder,screen_only):
                "архитектур, поэтому девять пар не являются независимыми зданиями. Выводы ограничены бюджетом. "
                "В conda tatneft нужны PyTorch, pykan 0.2.8, NumPy, SymPy, Matplotlib, FMPy и исходный FMU. "
                "Сохранённые в Git [параметры PPO и SHA-256 FMU](../"+cfg["source"]+"/config.json) и "
-               "[подготовка данных](../../RESEARCH_NOTES.md) позволяют повторить обучение. "
+               "[подготовка данных](../../README.md#воспроизведение) позволяют повторить обучение. "
                "При отсутствии локальных архивных весов 64-эпизодные запуски обучаются с нуля.",
                "```bash\n"+f"study={folder}\n"+'bash heating/run.sh heating.paired_rl "$study"\n'
                'for phase in early screen final continue structure; do\n    bash heating/run.sh heating.paired_rl_test "$study" "$phase"\ndone\n'
