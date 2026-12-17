@@ -25,12 +25,12 @@
 
 ## Воспроизведение
 
-Команды выполняются из корня репозитория в Bash на Linux x86-64. Использовались Python 3.10, PyTorch 2.8.0, pykan 0.2.8 и FMPy 0.3.20. Для чистого окружения:
+Команды выполняются из корня репозитория в Bash на Linux x86-64. Создайте окружение Python 3.10 и установите зависимости симулятора, обучения и построения графиков из [requirements.txt](requirements.txt).
 
 ```bash
 conda create -n tatneft python=3.10 pip
 conda activate tatneft
-python -m pip install torch==2.8.0 numpy==2.2.6 matplotlib==3.10.6 pykan==0.2.8 fmpy==0.3.20 pandas scipy scikit-learn sympy pyyaml tqdm
+python -m pip install -r requirements.txt
 ```
 
 Загрузите модель здания и совместимую с её Linux-сборкой библиотеку Fortran. Контрольные суммы соответствуют файлам, использованным в исследовании.

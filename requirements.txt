@@ -1,0 +1,12 @@
+# Python 3.10 — simulation, PPO training, symbolic export and reporting
+FMPy==0.3.20
+matplotlib==3.10.6
+numpy==2.2.6
+pandas==2.3.3
+pykan==0.2.8
+PyYAML==6.0.3
+scikit-learn==1.7.2
+scipy==1.15.3
+sympy==1.14.0
+torch==2.8.0
+tqdm>=4.65,<5
